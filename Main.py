@@ -81,7 +81,7 @@ class Game:
             player_coins = 0
         #Pretty straightforward. It sets the current level to the level name and loads the map from the file. (For example, if the level name is level1.txt then it will load the map from level1.txt)
         self.current_level = level_name
-        self.map = Map(path.join(self.game_dir, "level1.txt"))
+        self.map = Map(path.join(self.game_dir, level_name))
         self.all_sprites = pg.sprite.Group()
         self.all_walls = pg.sprite.Group()
         self.all_enemys = pg.sprite.Group()
@@ -126,8 +126,10 @@ class Game:
     def new(self):
         self.load_data()
         self.player = None
-        self.load_level('level1.txt')
+        #Loads level 1 (I can change this to The Sea ot Level 3 if I want)
+        self.load_level("level1.txt")
 
+        # Main Music Theme of the game
         # pg.mixer.music.load(path.join(self.snd_dir, "Nothing yet :/"))
 
     def run(self):
@@ -169,7 +171,7 @@ class Game:
             next_level = self.next_level
             self.next_level = None
             self.load_level(next_level)
-            
+
     # makes text on the screen anywhere using x and y
     def draw_text(self, text, size, color, x, y):
         #changes font of the text

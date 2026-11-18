@@ -66,7 +66,8 @@ class Player(Sprite):
         self.moving = False
         # self.cofric = -0.1
         self.coins = 0
-        self.shoot_cooldown = 300
+        # shoot cooldown 
+        self.shoot_cooldown = 100
         self.last_shot = pg.time.get_ticks() - self.shoot_cooldown
         #Player instantiated:
         print("player instance created")
@@ -95,8 +96,9 @@ class Player(Sprite):
             self.accel.y = PLAYER_SPEED
 
         if keys[pg.K_SPACE]:
-            
+
             now = pg.time.get_ticks()
+            #Checks if the time since the last shot is greater than or equal to the shoot cooldown
             if now - self.last_shot >= self.shoot_cooldown:
                 self.shoot()
                 self.last_shot = now
@@ -194,6 +196,7 @@ class Enemy(Sprite):
         self.hit_rect = ENEMY_HIT_RECT
         self.current_frame = 0
         self.last_update = 0
+        self.health = 3
         # The states of the enemy
         self.jumping = False
         self.moving = False
@@ -240,6 +243,18 @@ class Enemy(Sprite):
         self.hit_rect.centery = self.pos.y
         collide_with_walls(self, self.game.all_walls, 'y')
         self.rect.center = self.hit_rect.center
+
+        #Copied the code from the player class to make the enemy die when hit by a projectile
+        hits = pg.sprite.spritecollide(self, self.game.all_projectiles, True)
+        if hits:
+            print(f"Enemy hit by projectile. Health: {self.health}")
+            #Decreases the health of the enemy by the number of hits it took
+            self.health -= len(hits)
+            #If the health of the enemy is less than or equal to 0 then it will die and play the death sound
+            if self.health <= 0:
+                self.health = 0
+                self.game.pickupcoin_snd.play()
+                self.kill()
 
 #Wall Class
 class Wall(Sprite):
