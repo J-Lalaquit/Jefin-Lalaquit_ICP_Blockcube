@@ -81,13 +81,14 @@ class Game:
             player_coins = 0
         #Pretty straightforward. It sets the current level to the level name and loads the map from the file. (For example, if the level name is level1.txt then it will load the map from level1.txt)
         self.current_level = level_name
-        self.map = Map(path.join(self.game_dir, level_name))
+        self.map = Map(path.join(self.game_dir, "level1.txt"))
         self.all_sprites = pg.sprite.Group()
         self.all_walls = pg.sprite.Group()
         self.all_enemys = pg.sprite.Group()
         self.all_coins = pg.sprite.Group()
         self.all_partickles = pg.sprite.Group()
         self.all_tiles = pg.sprite.Group()
+        self.all_projectiles = pg.sprite.Group()
 
         if level_name == 'level1.txt':
             self.wall = Wall(self,6,7)
@@ -97,6 +98,9 @@ class Game:
             self.coin = Coin(self,3,1)
             self.coin = Coin(self,2,1)
             self.coin = Coin(self,2,2)
+
+        if level_name == 'The_Sea.txt':
+            self.coin = Coin(self,12,12)
 
         print(self.map.data)
 
@@ -110,11 +114,11 @@ class Game:
                 elif tile == 'M':
                     Enemy(self,col,row)
                 elif tile == 'I':
-                    f = FloorTile(self,col,row, Black)
-                    f.variant = 'ice'
+                    floor = FloorTile(self,col,row, Black)
+                    floor.variant = 'ice'
                 elif tile == 'T':
-                    f = FloorTile(self,col,row, Yellow)
-                    f.variant = 'teleporter'
+                    floor = FloorTile(self,col,row, Yellow)
+                    floor.variant = 'teleporter'
                 elif tile == 'P':
                     self.player = Player(self, col, row)
                     self.player.coins = player_coins
@@ -165,9 +169,10 @@ class Game:
             next_level = self.next_level
             self.next_level = None
             self.load_level(next_level)
+            
     # makes text on the screen anywhere using x and y
     def draw_text(self, text, size, color, x, y):
-        #changes fontof the text
+        #changes font of the text
         font_name = pg.font.match_font('comicsans')
         # instantiate the Font class
         font = pg.font.Font(font_name, size)
@@ -180,6 +185,7 @@ class Game:
         self.screen.fill(Blue) #changes color of bg
         self.all_tiles.draw(self.screen)
         self.all_sprites.draw(self.screen)
+        # if level_name == "level1.txt":
         self.draw_text("Frames Per Second (FPS): " + str(floor(1/self.dt) ), 24, White, WIDTH/2, HEIGHT/4)
         self.draw_text(f"Coins: {self.player.coins}", 24, Yellow, WIDTH/2, WIDTH/10)
         self.draw_text(f"Highscore: {self.highscore}", 24, Red, WIDTH/6, WIDTH/32)

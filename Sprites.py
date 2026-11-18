@@ -66,6 +66,8 @@ class Player(Sprite):
         self.moving = False
         # self.cofric = -0.1
         self.coins = 0
+        self.shoot_cooldown = 300
+        self.last_shot = pg.time.get_ticks() - self.shoot_cooldown
         #Player instantiated:
         print("player instance created")
         self.load_images()
@@ -91,6 +93,16 @@ class Player(Sprite):
         if keys[pg.K_s]:
             # self.vel.y = PLAYER_SPEED
             self.accel.y = PLAYER_SPEED
+
+        if keys[pg.K_SPACE]:
+            
+            now = pg.time.get_ticks()
+            if now - self.last_shot >= self.shoot_cooldown:
+                self.shoot()
+                self.last_shot = now
+
+    def shoot(self):
+        Projectile(self.game, self.hit_rect.centerx, self.hit_rect.centery, TILESIZE/8, TILESIZE/8, 0, -10)
 
     def jump(self):
         pass
@@ -242,6 +254,30 @@ class Wall(Sprite):
         self.pos = vec(x,y) * TILESIZE
         self.rect.center = self.pos
         print("wall instance created")
+
+#Projectile Class
+class Projectile(Sprite):
+    def __init__(self, game, x, y, W, H, speedx, speedy):
+        self.groups = game.all_sprites, game.all_projectiles
+        Sprite.__init__(self, self.groups)
+        self.game = game
+        self.image = pg.Surface((W, H))
+        self.image.set_colorkey(Black)
+        self.rect = self.image.get_rect()
+        self.radius = TILESIZE / 8
+        pg.draw.circle(self.image, Yellow, self.rect.center, self.radius)
+        self.rect.x = x
+        self.rect.y = y
+        self.speed_x = speedx
+        self.speed_y = speedy
+        self.fired = False
+
+    def update(self):
+        self.rect.x += self.speed_x 
+        self.rect.y += self.speed_y
+
+        if self.rect.y < 0  or self.rect.y > HEIGHT:
+            self.kill()
 
 #Partickle class
 class Particle(Sprite):
