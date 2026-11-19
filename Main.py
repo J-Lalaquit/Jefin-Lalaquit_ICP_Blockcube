@@ -12,10 +12,10 @@ Process: input processes direction of control
 Output: draw pixels, sound, haptic
 Store:
  
-Goals: Get fish to make money
-Rules: You can't go in the ocean or you will drown 
-Feedback: Keybinds to move
-Freedom:You can go fishing
+Goals: Defeat enemies and progress through the game while collecting power-ups to get better abilities
+Rules: Avoid enemies and if you take too much damage you will die 
+Feedback: Visual and audio feedback through projectiles, damage, and sound effects
+Freedom: You can move freely around the battlefield and collect power-ups to get better abilities to defeat enemies and progress through the game.
 
 """
 
