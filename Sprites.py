@@ -45,12 +45,13 @@ class Player(Sprite):
         Sprite.__init__(self, self.groups)
         self.game = game
         # this provides us wtih raster images
-        self.spritesheet = SpriteSheet(path.join(self.game.img_dir, "Spritesheet(4).png"))
+        self.spritesheet = SpriteSheet(path.join(self.game.img_dir, "plane-spritesheet-04.png"))
         self.image = pg.Surface((TILESIZE, TILESIZE))
-        self.image = self.spritesheet.get_image(0,0,TILESIZE, TILESIZE)
+        self.image = self.spritesheet.get_image(0, 0, 378, 260)
+        self.image = pg.transform.scale(self.image, (TILESIZE, TILESIZE))
         # corner_color = self.image.get_at((0,0))
         # print(f"corner color: {corner_color}")
-        self.image.set_colorkey(Greenscreen)
+        # self.image.set_colorkey(Black)
         # self.image.fill(White)
         self.rect = self.image.get_rect()
         #player motion attributes:
@@ -104,18 +105,30 @@ class Player(Sprite):
                 self.last_shot = now
 
     def shoot(self):
-        Projectile(self.game, self.hit_rect.centerx, self.hit_rect.centery, TILESIZE/8, TILESIZE/8, 0, -10)
+        Projectile(self.game, self.hit_rect.centerx, self.hit_rect.centery, TILESIZE/8, TILESIZE/8, 10, 0)
 
     def jump(self):
         pass
 
     #Does player anims
     def load_images(self):
-        self.idle_frames = [self.spritesheet.get_image(0,0, TILESIZE,TILESIZE), self.spritesheet.get_image(32,0, TILESIZE,TILESIZE)]
+        self.idle_frames = [self.spritesheet.get_image(0, 0, 378, 260), 
+                            self.spritesheet.get_image(378, 0, 378, 260), 
+                            self.spritesheet.get_image(756, 0, 378, 260),
+                            self.spritesheet.get_image(1134, 0, 378, 260),
+                            self.spritesheet.get_image(0, 260, 378, 260),
+                            self.spritesheet.get_image(378, 260, 378, 260),
+                            self.spritesheet.get_image(756, 260, 378, 260),
+                            self.spritesheet.get_image(1134, 260, 378, 260),
+                            self.spritesheet.get_image(0, 520, 378, 260),
+                            self.spritesheet.get_image(378, 520, 378, 260),
+                            self.spritesheet.get_image(756, 520, 378, 260),
+                            self.spritesheet.get_image(1134, 520, 378, 260)]
+        self.idle_frames = [pg.transform.scale(frame, (189, 130)) for frame in self.idle_frames]
     def animate(self):
         now = pg.time.get_ticks()
         if not self.jumping and not self.moving:
-            if now - self.last_update > 350:
+            if now - self.last_update > 42:
                 self.last_update = now
                 self.current_frame = (self.current_frame + 1) % len(self.idle_frames)
                 bottom = self.rect.bottom
@@ -123,7 +136,7 @@ class Player(Sprite):
                 self.rect = self.image.get_rect()
                 self.rect.bottom = bottom
         elif self.moving:
-            if now - self.last_update > 350:
+            if now - self.last_update > 42:
                 self.last_update = now
                 self.current_frame = (self.current_frame + 1) % len(self.moving_frames)
                 bottom = self.rect.bottom
@@ -291,7 +304,7 @@ class Projectile(Sprite):
         self.rect.x += self.speed_x 
         self.rect.y += self.speed_y
 
-        if self.rect.y < 0  or self.rect.y > HEIGHT:
+        if self.rect.y < 0  or self.rect.y > HEIGHT or self.rect.x  > WIDTH:
             self.kill()
 
 #Partickle class

@@ -45,7 +45,7 @@ class Game:
         self.score = 0
         self.highscore = 0
         #Next Level set to None so that it doesn't load a level when the game starts (I can switch it to level2.txt if I want to test the next level feature)
-        self.next_level = None
+        self.next_level = "The_Sea.txt"
 
     def load_data(self):
         self.game_dir = path.dirname(__file__)

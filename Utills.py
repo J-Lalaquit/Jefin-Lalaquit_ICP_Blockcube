@@ -19,16 +19,17 @@ class Map:
 
 class SpriteSheet:
     def __init__(self, filename):
-        self.spritesheet = pg.image.load(filename).convert()
+        self.spritesheet = pg.image.load(filename).convert_alpha()
+        print('Spritesheet dimensions:', self.spritesheet.get_size())
 
     def get_image(self, x, y, width, height):
-        image = pg.Surface((width, height))
+        image = pg.Surface((width, height), pg.SRCALPHA)
         image.blit(self.spritesheet, (0,0), (x, y, width, height))
         #when applying pygame translation transformation & scale we need to pass the newley transformed object data
         new_image = pg.transform.scale(image, (width, height))
         image = new_image
-        #adding colorkey here makes sure that the greenscreen on the sprites is transparent
-        image.set_colorkey(Greenscreen)
+        # adding colorkey here makes sure that the greenscreen on the sprites is transparent
+        # image.set_colorkey(Black)
         return image
 
 class Cooldown:
