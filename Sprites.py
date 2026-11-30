@@ -67,7 +67,9 @@ class Player(Sprite):
         self.moving = False
         # self.cofric = -0.1
         self.coins = 0
-        # shoot cooldown 
+        # Projectile stuff
+        self.proj_color = Yellow
+        self.proj_damage = 1
         self.shoot_cooldown = 100
         self.last_shot = pg.time.get_ticks() - self.shoot_cooldown
         #Player instantiated:
@@ -96,7 +98,7 @@ class Player(Sprite):
             # self.vel.y = PLAYER_SPEED
             self.accel.y = PLAYER_SPEED
 
-        if keys[pg.K_SPACE]:
+        if keys[pg.K_LSHIFT]:
 
             now = pg.time.get_ticks()
             #Checks if the time since the last shot is greater than or equal to the shoot cooldown
@@ -105,7 +107,7 @@ class Player(Sprite):
                 self.last_shot = now
 
     def shoot(self):
-        Projectile(self.game, self.hit_rect.centerx, self.hit_rect.centery, TILESIZE/8, TILESIZE/8, 10, 0)
+        Projectile(self.game, self.hit_rect.centerx + 75, self.hit_rect.centery, TILESIZE/3, TILESIZE/3, 10, 0, self.proj_color, self.proj_damage)
 
     def jump(self):
         pass
@@ -169,8 +171,29 @@ class Player(Sprite):
 
             #Spawns partickles when coin is collected
             for i in range(50): #changing the value in range changes how many partickles fly out
-                Particle(self.game, collect[0].pos.x, collect[0].pos.y)
+                Particle(self.game, collect[0].pos.x, collect[0].pos.y, Yellow)
                 collect[0].kill()
+
+        # Powerup collecion code
+        powerups = pg.sprite.spritecollide(self, self.game.all_powerups, True)
+        # For each powerup collected, change the player's projectile color and damage based on the variant
+        for powerup in powerups:
+            #Red powerup makes the projectile red and decreases the shot cooldown, while green powerup makes the projectile green and increases the damage to 2 and increases the shot cooldown
+            if powerup.variant == 'Red_Powerup':
+                self.proj_color = Red
+                self.shoot_cooldown = 50
+                particle_color = Red
+            elif powerup.variant == 'Green_Powerup':
+                self.proj_color = Green
+                self.proj_damage = 2
+                self.shoot_cooldown = 100
+                particle_color = Green
+            else:
+                continue
+
+            for i in range(100): #changing the value in range changes how many partickles fly out
+                Particle(self.game, powerup.pos.x, powerup.pos.y, particle_color)
+            powerup.kill()
 
         self.hit_rect.centerx = self.pos.x
         collide_with_walls(self, self.game.all_walls, 'x')
@@ -262,7 +285,7 @@ class Enemy(Sprite):
         if hits:
             print(f"Enemy hit by projectile. Health: {self.health}")
             #Decreases the health of the enemy by the number of hits it took
-            self.health -= len(hits)
+            self.health -= sum(projectile.damage for projectile in hits)
             #If the health of the enemy is less than or equal to 0 then it will die and play the death sound
             if self.health <= 0:
                 self.health = 0
@@ -285,19 +308,20 @@ class Wall(Sprite):
 
 #Projectile Class
 class Projectile(Sprite):
-    def __init__(self, game, x, y, W, H, speedx, speedy):
+    def __init__(self, game, x, y, W, H, speedx, speedy, color, damage):
         self.groups = game.all_sprites, game.all_projectiles
         Sprite.__init__(self, self.groups)
         self.game = game
         self.image = pg.Surface((W, H))
         self.image.set_colorkey(Black)
         self.rect = self.image.get_rect()
-        self.radius = TILESIZE / 8
-        pg.draw.circle(self.image, Yellow, self.rect.center, self.radius)
+        self.radius = TILESIZE/8
+        pg.draw.circle(self.image, color, self.rect.center, self.radius)
         self.rect.x = x
         self.rect.y = y
         self.speed_x = speedx
         self.speed_y = speedy
+        self.damage = damage
         self.fired = False
 
     def update(self):
@@ -309,12 +333,12 @@ class Projectile(Sprite):
 
 #Partickle class
 class Particle(Sprite):
-    def __init__(self, game, x, y):
+    def __init__(self, game, x, y, color):
         self.groups = game.all_sprites, game.all_partickles
         Sprite.__init__(self, self.groups)
         self.game = game
-        self.image = pg.Surface((TILESIZE/8, TILESIZE/8))
-        self.image.fill(Yellow) #changes color of partickle
+        self.image = pg.Surface((TILESIZE/4, TILESIZE/4))
+        self.image.fill(color) #changes color of partickle
         self.rect = self.image.get_rect()
 
         #Makes the particle go in random directions
@@ -330,7 +354,7 @@ class Particle(Sprite):
         self.countdown.tiki()
         self.pos += self.vel * self.speed * self.game.dt  
         #Removes partickle after half a second     
-        if self.countdown.delta > 0.5:
+        if self.countdown.delta > 0.1:
             self.kill()
         self.rect.x = self.pos.x
         self.rect.y = self.pos.y
@@ -353,6 +377,30 @@ class Coin(Sprite):
         self.pos = vec(x,y) * TILESIZE
         self.rect.center = self.pos
         print("Coin instance created")
+
+#PowerUps Class
+#Copied the coin class and chnaged some stuff
+class PowerUps(Sprite):
+    def __init__(self, game, x, y, variant):
+        self.groups = game.all_sprites, game.all_powerups
+        Sprite.__init__(self, self.groups)
+        self.game = game
+        self.variant = variant
+        self.image = pg.Surface((TILESIZE, TILESIZE))
+        #Changes the color of the powerup based on the variant
+        color = Red if variant == 'Red_Powerup' else Green  
+        pg.draw.circle(self.image, color, (TILESIZE/2, TILESIZE/2), TILESIZE/2)
+        self.image.set_colorkey(Black)
+        
+        #self.image.fill(Yellow) #changes color of coin :)
+        
+        #setup the rect/pos
+        self.rect = self.image.get_rect()
+        self.vel = vec(0,0)
+        self.pos = vec(x,y) * TILESIZE
+        self.rect.center = self.pos
+        print(f"{variant} powerup instance created")
+
 
 #FloorTile Class
 #Copied the code from the Wall

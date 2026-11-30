@@ -45,7 +45,7 @@ class Game:
         self.score = 0
         self.highscore = 0
         #Next Level set to None so that it doesn't load a level when the game starts (I can switch it to level2.txt if I want to test the next level feature)
-        self.next_level = "The_Sea.txt"
+        self.next_level = "Test_level.txt"
 
     def load_data(self):
         self.game_dir = path.dirname(__file__)
@@ -79,7 +79,7 @@ class Game:
             player_coins = self.player.coins
         else:
             player_coins = 0
-        #Pretty straightforward. It sets the current level to the level name and loads the map from the file. (For example, if the level name is level1.txt then it will load the map from level1.txt)
+        #Pretty straightforward. It sets the current level to the level name and loads the map from the file. (For exíííample, if the level name is level1.txt then it will load the map from level1.txt)
         self.current_level = level_name
         self.map = Map(path.join(self.game_dir, level_name))
         self.all_sprites = pg.sprite.Group()
@@ -89,6 +89,7 @@ class Game:
         self.all_partickles = pg.sprite.Group()
         self.all_tiles = pg.sprite.Group()
         self.all_projectiles = pg.sprite.Group()
+        self.all_powerups = pg.sprite.Group()
 
         if level_name == 'level1.txt':
             self.wall = Wall(self,6,7)
@@ -119,6 +120,10 @@ class Game:
                 elif tile == 'T':
                     floor = FloorTile(self,col,row, Yellow)
                     floor.variant = 'teleporter'
+                elif tile == 'R':
+                    PowerUps(self, col, row, 'Red_Powerup')
+                elif tile == 'B':
+                    PowerUps(self, col, row, 'Green_Powerup')
                 elif tile == 'P':
                     self.player = Player(self, col, row)
                     self.player.coins = player_coins

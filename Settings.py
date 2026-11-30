@@ -6,7 +6,7 @@ import pygame as pg
 
 WIDTH = 1024
 HEIGHT = 768
-TITLE = "Square Gangularis"
+TITLE = "Blocky Fighters (WIP)"
 TILESIZE = 32
 FPS = 60
 
