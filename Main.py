@@ -56,6 +56,7 @@ class Game:
         #Sound Handling
         self.snd_dir = path.join(self.game_dir, 'sounds_coolski')
         self.pickupcoin_snd = pg.mixer.Sound(path.join(self.snd_dir, "Coin_Collection.wav"))
+        self.enemydeath_snd = pg.mixer.Sound(path.join(self.snd_dir, "enemy-explosion.wav"))
 
     #Checks if the file exists and if it doesn't it makes one
         try:
@@ -121,9 +122,11 @@ class Game:
                     floor = FloorTile(self,col,row, Yellow)
                     floor.variant = 'teleporter'
                 elif tile == 'R':
-                    PowerUps(self, col, row, 'Red_Powerup')
-                elif tile == 'B':
-                    PowerUps(self, col, row, 'Green_Powerup')
+                    PowerUps(self, col, row, 'Laser_Powerup')
+                elif tile == 'S':
+                    PowerUps(self, col, row, 'Strength_Powerup')
+                elif tile == 'H':
+                    PowerUps(self, col, row, 'Homing_Powerup')
                 elif tile == 'P':
                     self.player = Player(self, col, row)
                     self.player.coins = player_coins

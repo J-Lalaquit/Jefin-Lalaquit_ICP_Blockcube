@@ -70,6 +70,7 @@ class Player(Sprite):
         # Projectile stuff
         self.proj_color = Yellow
         self.proj_damage = 1
+        self.homing_shots = False
         self.shoot_cooldown = 100
         self.last_shot = pg.time.get_ticks() - self.shoot_cooldown
         #Player instantiated:
@@ -107,7 +108,7 @@ class Player(Sprite):
                 self.last_shot = now
 
     def shoot(self):
-        Projectile(self.game, self.hit_rect.centerx + 75, self.hit_rect.centery, TILESIZE/3, TILESIZE/3, 10, 0, self.proj_color, self.proj_damage)
+        Projectile(self.game, self.hit_rect.centerx + 75, self.hit_rect.centery, TILESIZE/3, TILESIZE/3, 10, 0, self.proj_color, self.proj_damage, self.homing_shots)
 
     def jump(self):
         pass
@@ -179,15 +180,22 @@ class Player(Sprite):
         # For each powerup collected, change the player's projectile color and damage based on the variant
         for powerup in powerups:
             #Red powerup makes the projectile red and decreases the shot cooldown, while green powerup makes the projectile green and increases the damage to 2 and increases the shot cooldown
-            if powerup.variant == 'Red_Powerup':
+            if powerup.variant == 'Laser_Powerup':
                 self.proj_color = Red
-                self.shoot_cooldown = 50
+                self.shoot_cooldown = 1
+                self.homing_shots = False
                 particle_color = Red
-            elif powerup.variant == 'Green_Powerup':
+            elif powerup.variant == 'Strength_Powerup':
                 self.proj_color = Green
                 self.proj_damage = 2
-                self.shoot_cooldown = 100
+                self.shoot_cooldown = 150
+                self.homing_shots = False
                 particle_color = Green
+            elif powerup.variant == 'Homing_Powerup':
+                self.homing_shots = True
+                self.proj_damage = 1
+                self.shoot_cooldown = 100
+                particle_color = Orange
             else:
                 continue
 
@@ -232,7 +240,7 @@ class Enemy(Sprite):
         self.hit_rect = ENEMY_HIT_RECT
         self.current_frame = 0
         self.last_update = 0
-        self.health = 3
+        self.health = 8
         # The states of the enemy
         self.jumping = False
         self.moving = False
@@ -289,7 +297,7 @@ class Enemy(Sprite):
             #If the health of the enemy is less than or equal to 0 then it will die and play the death sound
             if self.health <= 0:
                 self.health = 0
-                self.game.pickupcoin_snd.play()
+                self.game.enemydeath_snd.play()
                 self.kill()
 
 #Wall Class
@@ -308,7 +316,7 @@ class Wall(Sprite):
 
 #Projectile Class
 class Projectile(Sprite):
-    def __init__(self, game, x, y, W, H, speedx, speedy, color, damage):
+    def __init__(self, game, x, y, W, H, speedx, speedy, color, damage, homing=False):
         self.groups = game.all_sprites, game.all_projectiles
         Sprite.__init__(self, self.groups)
         self.game = game
@@ -322,13 +330,32 @@ class Projectile(Sprite):
         self.speed_x = speedx
         self.speed_y = speedy
         self.damage = damage
+        self.homing = homing
+        self.pos = vec(self.rect.center)
+        self.speed = vec(speedx, speedy).length()
         self.fired = False
 
     def update(self):
-        self.rect.x += self.speed_x 
-        self.rect.y += self.speed_y
+        #Asked ChatGPT to make the projectile home in on the nearest enemy if the homing is set to True. It will find the nearest enemy and adjust its velocity towards that enemy. If there are no enemies, it will continue moving in its original direction. I used the prompt "Make a homing projectile in pygame that homes in on the nearest enemy. If there are no enemies, it should continue moving in its original direction." to get this code.
+        if self.homing:
+            velocity = vec(self.speed_x, self.speed_y)
+            enemies = self.game.all_enemys.sprites()
+            if enemies:
+                target = min(
+                    enemies,
+                    key=lambda enemy: (vec(enemy.rect.center) - self.pos).length_squared()
+                )
+                direction = vec(target.rect.center) - self.pos
+                if direction.length_squared() > 0:
+                    velocity = direction.normalize() * self.speed
 
-        if self.rect.y < 0  or self.rect.y > HEIGHT or self.rect.x  > WIDTH:
+            self.pos += velocity
+            self.rect.center = (round(self.pos.x), round(self.pos.y))
+        else:
+            self.rect.x += self.speed_x
+            self.rect.y += self.speed_y
+
+        if self.rect.y < 0 or self.rect.y > HEIGHT or self.rect.x < 0 or self.rect.x > WIDTH:
             self.kill()
 
 #Partickle class
@@ -387,8 +414,15 @@ class PowerUps(Sprite):
         self.game = game
         self.variant = variant
         self.image = pg.Surface((TILESIZE, TILESIZE))
+
         #Changes the color of the powerup based on the variant
-        color = Red if variant == 'Red_Powerup' else Green  
+        if variant == 'Laser_Powerup':
+            color = Red
+        elif variant == 'Strength_Powerup':
+            color = Green
+        else:
+            color = Pumpkin_Orange
+
         pg.draw.circle(self.image, color, (TILESIZE/2, TILESIZE/2), TILESIZE/2)
         self.image.set_colorkey(Black)
         

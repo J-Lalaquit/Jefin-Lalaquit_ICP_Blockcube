@@ -13,13 +13,15 @@ FPS = 60
 #Colors
 
 Bg_Color = (255, 50, 50)
-Yellow = (255, 255, 0)
-Black = (0, 0, 0)
-Blue = (50, 50, 255)
-White = (255,255,255)
-Green = (50, 255, 50)
 Greenscreen = (15, 255, 0)
 Red = (255, 0, 0)
+Pumpkin_Orange = (255, 117, 24)
+Orange = (255, 165, 0)
+Yellow = (255, 255, 0)
+Green = (50, 255, 50)
+Blue = (50, 50, 255)
+Black = (0, 0, 0)
+White = (255,255,255)
 
 #Player Settings:
 
