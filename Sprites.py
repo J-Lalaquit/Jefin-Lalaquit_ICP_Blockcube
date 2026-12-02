@@ -245,7 +245,7 @@ class Enemy(Sprite):
         self.hit_rect = ENEMY_HIT_RECT
         self.current_frame = 0
         self.last_update = 0
-        self.health = 20
+        self.health = 10
         # The states of the enemy
         self.jumping = False
         self.moving = False
@@ -302,7 +302,7 @@ class Enemy(Sprite):
             #If the health of the enemy is less than or equal to 0 then it will die and play the death sound
             if self.health <= 0:
                 self.health = 0
-                self.game.enemydeath_snd.play()
+                self.game.enemydeath02_snd.play()
                 self.kill()
 
 #Wall Class
@@ -322,7 +322,7 @@ class Wall(Sprite):
 #Projectile Class
 class Projectile(Sprite):
     def __init__(self, game, x, y, W, H, speedx, speedy, color, damage, homing=False):
-        self.groups = game.all_sprites, game.all_projectiles
+        self.groups = game.all_projectiles
         Sprite.__init__(self, self.groups)
         self.game = game
         self.image = pg.Surface((W, H))

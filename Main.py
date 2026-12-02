@@ -57,6 +57,7 @@ class Game:
         self.snd_dir = path.join(self.game_dir, 'sounds_coolski')
         self.pickupcoin_snd = pg.mixer.Sound(path.join(self.snd_dir, "Coin_Collection.wav"))
         self.enemydeath_snd = pg.mixer.Sound(path.join(self.snd_dir, "enemy-explosion.wav"))
+        self.enemydeath02_snd = pg.mixer.Sound(path.join(self.snd_dir, "FW-death-enemy.wav"))
         self.projshot_snd = pg.mixer.Sound(path.join(self.snd_dir, "FW-Shot06.wav"))
         self.projshot02_snd = pg.mixer.Sound(path.join(self.snd_dir, "Fw-shot.wav"))
         self.collectpowerup_snd = pg.mixer.Sound(path.join(self.snd_dir, "FW-Powerup55.wav"))
@@ -141,7 +142,9 @@ class Game:
         self.load_level("level1.txt")
 
         # Main Music Theme of the game
-        # pg.mixer.music.load(path.join(self.snd_dir, "Nothing yet :/"))
+        pg.mixer.music.load(path.join(self.snd_dir, "FW-Fearless-Fighter.wav"))
+        pg.mixer.music.set_volume(2)
+        pg.mixer.music.play(loops=-1)
 
     def run(self):
         while self.running:
@@ -178,6 +181,7 @@ class Game:
 
     def update(self):
         self.all_sprites.update()
+        self.all_projectiles.update()
         if self.next_level is not None:
             next_level = self.next_level
             self.next_level = None
@@ -197,6 +201,7 @@ class Game:
     def draw(self):
         self.screen.fill(Blue) #changes color of bg
         self.all_tiles.draw(self.screen)
+        self.all_projectiles.draw(self.screen) # Draws first so player can cover it
         self.all_sprites.draw(self.screen)
         # if level_name == "level1.txt":
         self.draw_text("Frames Per Second (FPS): " + str(floor(1/self.dt) ), 24, White, WIDTH/2, HEIGHT/4)
