@@ -57,6 +57,9 @@ class Game:
         self.snd_dir = path.join(self.game_dir, 'sounds_coolski')
         self.pickupcoin_snd = pg.mixer.Sound(path.join(self.snd_dir, "Coin_Collection.wav"))
         self.enemydeath_snd = pg.mixer.Sound(path.join(self.snd_dir, "enemy-explosion.wav"))
+        self.projshot_snd = pg.mixer.Sound(path.join(self.snd_dir, "FW-Shot06.wav"))
+        self.projshot02_snd = pg.mixer.Sound(path.join(self.snd_dir, "Fw-shot.wav"))
+        self.collectpowerup_snd = pg.mixer.Sound(path.join(self.snd_dir, "FW-Powerup55.wav"))
 
     #Checks if the file exists and if it doesn't it makes one
         try:

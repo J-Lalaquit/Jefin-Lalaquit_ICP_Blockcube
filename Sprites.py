@@ -108,7 +108,9 @@ class Player(Sprite):
                 self.last_shot = now
 
     def shoot(self):
-        Projectile(self.game, self.hit_rect.centerx + 75, self.hit_rect.centery, TILESIZE/3, TILESIZE/3, 10, 0, self.proj_color, self.proj_damage, self.homing_shots)
+        Projectile(self.game, self.hit_rect.centerx + 75, self.hit_rect.centery, 
+                   TILESIZE/3, TILESIZE/3, 10, 0, self.proj_color, self.proj_damage, self.homing_shots)
+        self.game.projshot02_snd.play()
 
     def jump(self):
         pass
@@ -192,12 +194,15 @@ class Player(Sprite):
                 self.homing_shots = False
                 particle_color = Green
             elif powerup.variant == 'Homing_Powerup':
+                self.proj_color = Orange
                 self.homing_shots = True
                 self.proj_damage = 1
                 self.shoot_cooldown = 100
-                particle_color = Orange
+                particle_color = Pumpkin_Orange
             else:
                 continue
+
+            self.game.collectpowerup_snd.play()
 
             for i in range(100): #changing the value in range changes how many partickles fly out
                 Particle(self.game, powerup.pos.x, powerup.pos.y, particle_color)
@@ -240,7 +245,7 @@ class Enemy(Sprite):
         self.hit_rect = ENEMY_HIT_RECT
         self.current_frame = 0
         self.last_update = 0
-        self.health = 8
+        self.health = 20
         # The states of the enemy
         self.jumping = False
         self.moving = False
@@ -336,7 +341,11 @@ class Projectile(Sprite):
         self.fired = False
 
     def update(self):
-        #Asked ChatGPT to make the projectile home in on the nearest enemy if the homing is set to True. It will find the nearest enemy and adjust its velocity towards that enemy. If there are no enemies, it will continue moving in its original direction. I used the prompt "Make a homing projectile in pygame that homes in on the nearest enemy. If there are no enemies, it should continue moving in its original direction." to get this code.
+        """
+        Asked ChatGPT to make the projectile home in on the nearest enemy if the homing is set to True. It will find the nearest enemy and adjust its velocity towards that enemy. 
+        If there are no enemies, it will continue moving in its original direction. 
+        I used the prompt: "Make a homing projectile in pygame that homes in on the nearest enemy. If there are no enemies, it should continue moving in its original direction." to get this code.
+        """
         if self.homing:
             velocity = vec(self.speed_x, self.speed_y)
             enemies = self.game.all_enemys.sprites()
