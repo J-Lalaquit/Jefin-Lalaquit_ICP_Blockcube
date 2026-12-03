@@ -5,6 +5,7 @@ from Utills import *
 from os import path
 
 from random import randint
+from math import cos, sin, pi
 
 vec = pg.math.Vector2
 
@@ -108,8 +109,11 @@ class Player(Sprite):
                 self.last_shot = now
 
     def shoot(self):
-        Projectile(self.game, self.hit_rect.centerx + 75, self.hit_rect.centery, 
-                   TILESIZE/3, TILESIZE/3, 10, 0, self.proj_color, self.proj_damage, self.homing_shots)
+        x = self.hit_rect.centerx + 75
+        y = self.hit_rect.centery
+
+        Projectile(self.game, x, y, TILESIZE/2, TILESIZE/6, 10, 0, self.proj_color, self.proj_damage, self.homing_shots)
+        ShootStarEffect(self.game, x, y)
         self.game.projshot02_snd.play()
 
     def jump(self):
@@ -184,7 +188,7 @@ class Player(Sprite):
             #Red powerup makes the projectile red and decreases the shot cooldown, while green powerup makes the projectile green and increases the damage to 2 and increases the shot cooldown
             if powerup.variant == 'Laser_Powerup':
                 self.proj_color = Red
-                self.shoot_cooldown = 1
+                self.shoot_cooldown = 10
                 self.homing_shots = False
                 particle_color = Red
             elif powerup.variant == 'Strength_Powerup':
@@ -308,11 +312,12 @@ class Enemy(Sprite):
 #Wall Class
 class Wall(Sprite):
     def __init__(self, game, x, y):
-        self.groups = game.all_sprites, game.all_walls
+        self.groups = game.all_walls
         Sprite.__init__(self, self.groups)
         self.game = game
         self.image = pg.Surface((TILESIZE, TILESIZE))
-        self.image.fill(Green) #changes color of wall :)
+        # self.image.fill(Green) #changes color of wall :)
+        self.image.fill(Blue) #Made walls invisible
         self.rect = self.image.get_rect()
         self.vel = vec(0,0)
         self.pos = vec(x,y) * TILESIZE
@@ -325,13 +330,17 @@ class Projectile(Sprite):
         self.groups = game.all_projectiles
         Sprite.__init__(self, self.groups)
         self.game = game
-        self.image = pg.Surface((W, H))
-        self.image.set_colorkey(Black)
+        self.image = pg.Surface((W, H), pg.SRCALPHA)
         self.rect = self.image.get_rect()
         self.radius = TILESIZE/8
-        pg.draw.circle(self.image, color, self.rect.center, self.radius)
-        self.rect.x = x
-        self.rect.y = y
+
+        # Draw the colored outer part, then the bright center.
+        pg.draw.ellipse(self.image, color, self.image.get_rect())
+        # .inflate() makes it smaller so the center is smaller than the outer part. 
+        self.core_glow = self.image.get_rect().inflate(-int(W * 0.35),-int(H * 0.5))
+        pg.draw.ellipse(self.image, (255, 255, 255), self.core_glow)
+
+        self.rect.center = (x, y)
         self.speed_x = speedx
         self.speed_y = speedy
         self.damage = damage
@@ -366,7 +375,55 @@ class Projectile(Sprite):
 
         if self.rect.y < 0 or self.rect.y > HEIGHT or self.rect.x < 0 or self.rect.x > WIDTH:
             self.kill()
+            
+"""
+#Asked ChatGPT to make a shooting star effect that rotates and flashes. 
+#I used the prompt: "Make a shooting star effect in pygame that rotates and flashes." to get this code.
+"""
+class ShootStarEffect(Sprite):
+    def __init__(self, game, x, y):
+        # Add the effect to the group that the game already updates and draws.
+        self.groups = game.all_sprites
+        Sprite.__init__(self, self.groups)
+        self.game = game
+        self.pos = vec(x, y)
+        self.age = 0
+        self.duration = 0.2  # The star lasts for 0.2 seconds.
 
+        # Draw the star once on a transparent surface so it can be rotated later.
+        self.original_image = pg.Surface((28, 28), pg.SRCALPHA)
+        points = []
+        for i in range(10):
+            angle = -pi / 2 + i * pi / 5
+            # Alternate outer and inner points to create a five-point star.
+            radius = 12 if i % 2 == 0 else 5
+            points.append((
+                round(14 + cos(angle) * radius),
+                round(14 + sin(angle) * radius)
+            ))
+
+        # Use a yellow star with a white center for a bright shooting flash.
+        pg.draw.polygon(self.original_image, (255, 220, 80), points)
+        pg.draw.circle(self.original_image, (255, 255, 255), (14, 14), 3)
+        self.image = self.original_image
+        self.rect = self.image.get_rect(center=(x, y))
+
+    def update(self):
+        # Track elapsed time so the effect ends consistently at any frame rate.
+        self.age += self.game.dt
+        if self.age >= self.duration:
+            self.kill()
+            return
+
+        # Rotate the original star and vary its transparency to make it flash.
+        self.image = pg.transform.rotate(self.original_image, self.age * 720)
+        fade = 1 - self.age / self.duration
+        flash = abs(sin(self.age * 2 * pi * 12))
+        self.image.set_alpha(round(255 * fade * (0.35 + 0.65 * flash)))
+        # Keep the rotated image centered at the projectile's starting position.
+        self.rect = self.image.get_rect(
+            center=(round(self.pos.x), round(self.pos.y)))
+        
 #Partickle class
 class Particle(Sprite):
     def __init__(self, game, x, y, color):

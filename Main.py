@@ -29,7 +29,6 @@ from os import path
 
 #this is the Game class. it's pretty much runs the whole game ( which is why it's called game :) )
 class Game:
-
     def __init__(self):
         pg.init()
         pg.mixer.init()
@@ -201,6 +200,7 @@ class Game:
     def draw(self):
         self.screen.fill(Blue) #changes color of bg
         self.all_tiles.draw(self.screen)
+        self.all_walls.draw(self.screen)
         self.all_projectiles.draw(self.screen) # Draws first so player can cover it
         self.all_sprites.draw(self.screen)
         # if level_name == "level1.txt":
