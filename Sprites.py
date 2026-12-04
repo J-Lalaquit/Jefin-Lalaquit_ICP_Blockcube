@@ -70,6 +70,7 @@ class Player(Sprite):
         self.coins = 0
         # Projectile stuff
         self.proj_color = Yellow
+        self.effect_color = Yellow
         self.proj_damage = 1
         self.homing_shots = False
         self.shoot_cooldown = 100
@@ -110,10 +111,10 @@ class Player(Sprite):
 
     def shoot(self):
         x = self.hit_rect.centerx + 75
-        y = self.hit_rect.centery
+        y = self.hit_rect.centery + 20
 
         Projectile(self.game, x, y, TILESIZE/2, TILESIZE/6, 10, 0, self.proj_color, self.proj_damage, self.homing_shots)
-        ShootStarEffect(self.game, x, y)
+        ShootStarEffect(self.game, x, y, self.effect_color)
         self.game.projshot02_snd.play()
 
     def jump(self):
@@ -190,26 +191,29 @@ class Player(Sprite):
                 self.proj_color = Red
                 self.shoot_cooldown = 10
                 self.homing_shots = False
-                particle_color = Red
+                self.particle_color = Red
+                self.effect_color = Red
             elif powerup.variant == 'Strength_Powerup':
                 self.proj_color = Green
                 self.proj_damage = 2
                 self.shoot_cooldown = 150
                 self.homing_shots = False
-                particle_color = Green
+                self.particle_color = Green
+                self.effect_color = Green
             elif powerup.variant == 'Homing_Powerup':
                 self.proj_color = Orange
                 self.homing_shots = True
                 self.proj_damage = 1
                 self.shoot_cooldown = 100
-                particle_color = Pumpkin_Orange
+                self.particle_color = Pumpkin_Orange
+                self.effect_color = Orange
             else:
                 continue
 
             self.game.collectpowerup_snd.play()
 
             for i in range(100): #changing the value in range changes how many partickles fly out
-                Particle(self.game, powerup.pos.x, powerup.pos.y, particle_color)
+                Particle(self.game, powerup.pos.x, powerup.pos.y, self.particle_color)
             powerup.kill()
 
         self.hit_rect.centerx = self.pos.x
@@ -234,19 +238,15 @@ class Enemy(Sprite):
         Sprite.__init__(self, self.groups)
         self.game = game
         # this provides us wtih raster images
-        self.spritesheet = SpriteSheet(path.join(self.game.img_dir, "Spritesheet(4).png"))
-        self.image = pg.Surface((TILESIZE, TILESIZE))
-        self.image = self.spritesheet.get_image(0, 32,TILESIZE, TILESIZE)
-        self.image.set_colorkey(Greenscreen)
-        # self.image.fill(White)
+        self.spritesheet = SpriteSheet(path.join(self.game.img_dir, "Enemy-spritesheet-3D.png"))
+        self.image = pg.Surface((TILESIZE, TILESIZE), pg.SRCALPHA)
         self.rect = self.image.get_rect()
-        self.rect.x = x
-        self.rect.y = y
         # self.vx, self.vy = 0,0
         self.speed = 100 # speed of the enemy
         self.vel = vec(0,0)
         self.pos = vec(x,y) * TILESIZE
-        self.hit_rect = ENEMY_HIT_RECT
+        self.hit_rect = ENEMY_HIT_RECT.copy()
+        self.hit_rect.center = self.pos
         self.current_frame = 0
         self.last_update = 0
         self.health = 10
@@ -258,11 +258,27 @@ class Enemy(Sprite):
 
     #Does Enenmy anims
     def load_images(self):
-        self.idle_frames = [self.spritesheet.get_image(0,32, TILESIZE,TILESIZE), self.spritesheet.get_image(32,32, TILESIZE,TILESIZE)]
+        self.idle_frames = [self.spritesheet.get_image(0, 0, 378, 260), 
+                            self.spritesheet.get_image(378, 0, 378, 260), 
+                            self.spritesheet.get_image(756, 0, 378, 260),
+                            self.spritesheet.get_image(1134, 0, 378, 260),
+                            self.spritesheet.get_image(0, 260, 378, 260),
+                            self.spritesheet.get_image(378, 260, 378, 260),
+                            self.spritesheet.get_image(756, 260, 378, 260),
+                            self.spritesheet.get_image(1134, 260, 378, 260),
+                            self.spritesheet.get_image(0, 520, 378, 260),
+                            self.spritesheet.get_image(378, 520, 378, 260),
+                            self.spritesheet.get_image(756, 520, 378, 260),
+                            self.spritesheet.get_image(1134, 520, 378, 260)]
+        self.enemy_width = TILESIZE * 4
+        self.enemy_size = (self.enemy_width, round(self.enemy_width * 260 / 378))
+        self.idle_frames = [pg.transform.scale(frame, self.enemy_size) for frame in self.idle_frames]
+        self.image = self.idle_frames[0]
+        self.rect = self.image.get_rect(center=self.pos)
     def animate(self):
         now = pg.time.get_ticks()
         if not self.jumping and not self.moving:
-            if now - self.last_update > 350:
+            if now - self.last_update > 42:
                 self.last_update = now
                 self.current_frame = (self.current_frame + 1) % len(self.idle_frames)
                 bottom = self.rect.bottom
@@ -270,7 +286,7 @@ class Enemy(Sprite):
                 self.rect = self.image.get_rect()
                 self.rect.bottom = bottom
         elif self.moving:
-            if now - self.last_update > 350:
+            if now - self.last_update > 42:
                 self.last_update = now
                 self.current_frame = (self.current_frame + 1) % len(self.moving_frames)
                 bottom = self.rect.bottom
@@ -298,7 +314,7 @@ class Enemy(Sprite):
         self.rect.center = self.hit_rect.center
 
         #Copied the code from the player class to make the enemy die when hit by a projectile
-        hits = pg.sprite.spritecollide(self, self.game.all_projectiles, True)
+        hits = pg.sprite.spritecollide(self, self.game.all_projectiles, True, collide_hit_rect)
         if hits:
             print(f"Enemy hit by projectile. Health: {self.health}")
             #Decreases the health of the enemy by the number of hits it took
@@ -375,13 +391,13 @@ class Projectile(Sprite):
 
         if self.rect.y < 0 or self.rect.y > HEIGHT or self.rect.x < 0 or self.rect.x > WIDTH:
             self.kill()
-            
+
 """
 #Asked ChatGPT to make a shooting star effect that rotates and flashes. 
 #I used the prompt: "Make a shooting star effect in pygame that rotates and flashes." to get this code.
 """
 class ShootStarEffect(Sprite):
-    def __init__(self, game, x, y):
+    def __init__(self, game, x, y, color):
         # Add the effect to the group that the game already updates and draws.
         self.groups = game.all_sprites
         Sprite.__init__(self, self.groups)
@@ -403,7 +419,7 @@ class ShootStarEffect(Sprite):
             ))
 
         # Use a yellow star with a white center for a bright shooting flash.
-        pg.draw.polygon(self.original_image, (255, 220, 80), points)
+        pg.draw.polygon(self.original_image, color, points)
         pg.draw.circle(self.original_image, (255, 255, 255), (14, 14), 3)
         self.image = self.original_image
         self.rect = self.image.get_rect(center=(x, y))

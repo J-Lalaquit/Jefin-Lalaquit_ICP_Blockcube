@@ -83,7 +83,7 @@ class Game:
             player_coins = self.player.coins
         else:
             player_coins = 0
-        #Pretty straightforward. It sets the current level to the level name and loads the map from the file. (For exíííample, if the level name is level1.txt then it will load the map from level1.txt)
+        #Pretty straightforward. It sets the current level to the level name and loads the map from the file. (For example, if the level name is level1.txt then it will load the map from level1.txt)
         self.current_level = level_name
         self.map = Map(path.join(self.game_dir, level_name))
         self.all_sprites = pg.sprite.Group()
