@@ -52,6 +52,23 @@ class Game:
 
         self.img_dir = path.join(self.game_dir, 'images')
 
+        #Background Handling
+        self.background = pg.image.load(path.join(self.img_dir, "Starfield-&-Cloudscape-BG.png")).convert()
+        self.background_width = round(self.background.get_width() * HEIGHT / self.background.get_height())
+        self.background = pg.transform.smoothscale(self.background, (self.background_width, HEIGHT))
+        self.background_x = 0.0
+        self.background_speed = 40
+
+        #Clouds Handling
+        #copied from the background handling code and changed to work with clouds
+        self.clouds = pg.image.load(path.join(self.img_dir, "Cloud-Overlay.png")).convert_alpha()
+        self.clouds_height = round(self.clouds.get_height() * HEIGHT / self.clouds.get_height()*1.5)
+        self.clouds_width = round(self.clouds.get_width() * self.clouds_height / self.clouds.get_height())
+        self.clouds = pg.transform.smoothscale(self.clouds, (self.clouds_width, self.clouds_height))
+        self.cloud_x = 0.0
+        self.cloud_speed = 120
+
+
         #Sound Handling
         self.snd_dir = path.join(self.game_dir, 'sounds_coolski')
         self.pickupcoin_snd = pg.mixer.Sound(path.join(self.snd_dir, "Coin_Collection.wav"))
@@ -179,6 +196,12 @@ class Game:
     # this block of code handles changes based on input
 
     def update(self):
+        #Updates background positon
+        #
+        self.background_x = (self.background_x + self.background_speed * self.dt) % self.background.get_width()
+        #Updates clouds position
+        self.cloud_x = (self.cloud_x + self.cloud_speed * self.dt) % self.clouds.get_width()
+
         self.all_sprites.update()
         self.all_projectiles.update()
         if self.next_level is not None:
@@ -198,14 +221,24 @@ class Game:
         self.screen.blit(text_surface, text_rect)
 
     def draw(self):
-        self.screen.fill(Blue) #changes color of bg
+        #Draw scrolling background
+        background_offset = round(self.background_x)
+        #Makes the background scroll by drawing it twice and offsetting it by the width of the background. This way, when the first background is off the screen, the second one is already there to take its place.
+        self.screen.blit(self.background, (-background_offset, 0))
+        self.screen.blit(self.background,(self.background.get_width() - background_offset, 0))
+        #Draw scrolling clouds
+        #Copied from the background scrolling code and changed to work with clouds.
+        cloud_offset = round(self.cloud_x)
+        self.screen.blit(self.clouds, (-cloud_offset, 0))
+        self.screen.blit(self.clouds,(self.clouds.get_width() - cloud_offset, 0))
+
         self.all_tiles.draw(self.screen)
-        self.all_walls.draw(self.screen)
+        # self.all_walls.draw(self.screen)
         self.all_projectiles.draw(self.screen) # Draws first so player can cover it
         self.all_sprites.draw(self.screen)
         # if level_name == "level1.txt":
-        self.draw_text("Frames Per Second (FPS): " + str(floor(1/self.dt) ), 24, White, WIDTH/2, HEIGHT/4)
-        self.draw_text(f"Coins: {self.player.coins}", 24, Yellow, WIDTH/2, WIDTH/10)
+        self.draw_text("Frames Per Second (FPS): " + str(floor(1/self.dt) ), 24, White, WIDTH/2, HEIGHT/32)
+        # self.draw_text(f"Coins: {self.player.coins}", 24, Yellow, WIDTH/2, WIDTH/10)
         self.draw_text(f"Highscore: {self.highscore}", 24, Red, WIDTH/6, WIDTH/32)
 
         pg.display.flip()
