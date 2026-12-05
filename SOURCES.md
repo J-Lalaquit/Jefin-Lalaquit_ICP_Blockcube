@@ -9,9 +9,12 @@
     - Downloaded the enemy death SFX, powerup collection SFX, shooting sound, and main theme music for `sounds_coolski/`.
 - [OpenGameArt.org](https://opengameart.org/)
     - Downloaded the coin collect SFX for `sounds_coolski/`.
+- [The Spriters Resource](https://www.spriters-resource.com/)
+    - Downloaded the cloud overlay and the starfield & clouds background for `images/`.
 
 ## 3D Models:
-- Modeled Plane in Blockbench and exported as a PNG Sequence `Plane-spritesheet-04.png` for game sprites
+- Modeled Blocky in Blockbench and exported as a PNG Sequence `Blocky-Spritesheet.png` for game sprites
+- Modeled Chomp Copter in Blockbench and exported as a PNG Sequence `Chomp-Copter-Spritesheet.png` for game sprites
 
 ## AI / Code Help:
 - ChatGPT:

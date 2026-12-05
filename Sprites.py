@@ -46,7 +46,7 @@ class Player(Sprite):
         Sprite.__init__(self, self.groups)
         self.game = game
         # this provides us wtih raster images
-        self.spritesheet = SpriteSheet(path.join(self.game.img_dir, "plane-spritesheet-04.png"))
+        self.spritesheet = SpriteSheet(path.join(self.game.img_dir, "Blocky-Spritesheet.png"))
         self.image = pg.Surface((TILESIZE, TILESIZE))
         self.image = self.spritesheet.get_image(0, 0, 378, 260)
         self.image = pg.transform.scale(self.image, (TILESIZE, TILESIZE))
@@ -238,7 +238,7 @@ class Enemy(Sprite):
         Sprite.__init__(self, self.groups)
         self.game = game
         # this provides us wtih raster images
-        self.spritesheet = SpriteSheet(path.join(self.game.img_dir, "Enemy-spritesheet-3D.png"))
+        self.spritesheet = SpriteSheet(path.join(self.game.img_dir, "Chomp-Copter-Spritesheet.png"))
         self.image = pg.Surface((TILESIZE, TILESIZE), pg.SRCALPHA)
         self.rect = self.image.get_rect()
         # self.vx, self.vy = 0,0
@@ -322,8 +322,40 @@ class Enemy(Sprite):
             #If the health of the enemy is less than or equal to 0 then it will die and play the death sound
             if self.health <= 0:
                 self.health = 0
-                self.game.enemydeath02_snd.play()
+                self.game.enemydeath03_snd.play()
+                self.explosion = ExplosionEffect(self.game, self.rect.centerx, self.rect.centery)
                 self.kill()
+
+# Explosion Effect class
+class ExplosionEffect(Sprite):
+    def __init__(self, game, x, y):
+        self.groups = game.all_sprites
+        Sprite.__init__(self, self.groups)
+        self.game = game
+        self.x, self.y = x, y
+        self.age = 0
+        self.duration = 0.25  # The explosion lasts for 0.25 seconds.
+        self.size = TILESIZE * 4
+        self.image = pg.Surface((self.size, self.size), pg.SRCALPHA)
+        self.rect = self.image.get_rect(center=(x, y))
+
+    def update(self):
+        #Tracks how long the effect has been alive and kills it after the duration is up
+        self.age += self.game.dt
+        if self.age >= self.duration:
+            self.kill()
+            return
+
+        progress = self.age / self.duration
+        radius = round(3 + progress * TILESIZE * 3 * (1 - progress))  # The radius grows and then shrinks
+        alpha = round(255 * (1 - progress)) # The alpha fades out over time
+        center = (self.size // 2, self.size // 2) 
+
+        self.image.fill((0, 0, 0, 0)) 
+        pg.draw.circle(self.image, (255, 60, 0, alpha), center, radius)
+        pg.draw.circle(self.image, (255, 180, 0, alpha), center, round(radius * 0.7))
+        pg.draw.circle(self.image, (255, 250, 180, alpha), center, round(radius * 0.3))
+        self.rect = self.image.get_rect(center=(self.x, self.y))
 
 #Wall Class
 class Wall(Sprite):

@@ -74,6 +74,7 @@ class Game:
         self.pickupcoin_snd = pg.mixer.Sound(path.join(self.snd_dir, "Coin_Collection.wav"))
         self.enemydeath_snd = pg.mixer.Sound(path.join(self.snd_dir, "enemy-explosion.wav"))
         self.enemydeath02_snd = pg.mixer.Sound(path.join(self.snd_dir, "FW-death-enemy.wav"))
+        self.enemydeath03_snd = pg.mixer.Sound(path.join(self.snd_dir, "Enemy-poof.wav"))
         self.projshot_snd = pg.mixer.Sound(path.join(self.snd_dir, "FW-Shot06.wav"))
         self.projshot02_snd = pg.mixer.Sound(path.join(self.snd_dir, "Fw-shot.wav"))
         self.collectpowerup_snd = pg.mixer.Sound(path.join(self.snd_dir, "FW-Powerup55.wav"))
@@ -233,7 +234,7 @@ class Game:
         self.screen.blit(self.clouds,(self.clouds.get_width() - cloud_offset, 0))
 
         self.all_tiles.draw(self.screen)
-        # self.all_walls.draw(self.screen)
+        # Made the walls invissible by not drawing them. This way, the player can see the background and clouds behind the walls.
         self.all_projectiles.draw(self.screen) # Draws first so player can cover it
         self.all_sprites.draw(self.screen)
         # if level_name == "level1.txt":
