@@ -26,6 +26,7 @@ from Sprites import *
 from Utills import *
 
 from os import path
+from random import randint
 
 #this is the Game class. it's pretty much runs the whole game ( which is why it's called game :) )
 class Game:
@@ -104,6 +105,8 @@ class Game:
         #Pretty straightforward. It sets the current level to the level name and loads the map from the file. (For example, if the level name is level1.txt then it will load the map from level1.txt)
         self.current_level = level_name
         self.map = Map(path.join(self.game_dir, level_name))
+
+        #Sprite Groups
         self.all_sprites = pg.sprite.Group()
         self.all_walls = pg.sprite.Group()
         self.all_enemys = pg.sprite.Group()
@@ -112,6 +115,11 @@ class Game:
         self.all_tiles = pg.sprite.Group()
         self.all_projectiles = pg.sprite.Group()
         self.all_powerups = pg.sprite.Group()
+
+        #Wave Stuff
+        self.enemy_spawn_points = []
+        self.wave_number = 1
+        self.next_wave_timer = None
 
         if level_name == 'level1.txt':
             self.wall = Wall(self,6,7)
@@ -135,7 +143,10 @@ class Game:
                 elif tile == 'C':
                     Coin(self,col,row)
                 elif tile == 'M':
-                    Enemy(self,col,row)
+                    #Stores the enemy spawn points in a list so that they can be used to spawn enemies in waves
+                    self.enemy_spawn_points.append((col, row))
+                    #makes the enemies spawn at the spawn points when the level is loaded. This is for testing purposes and can be removed later.
+                    Enemy(self, col * TILESIZE, row * TILESIZE)
                 elif tile == 'I':
                     floor = FloorTile(self,col,row, Black)
                     floor.variant = 'ice'
@@ -209,6 +220,60 @@ class Game:
             next_level = self.next_level
             self.next_level = None
             self.load_level(next_level)
+            return
+
+        self.update_enemy_waves()
+
+    def update_enemy_waves(self):
+        if not self.enemy_spawn_points or self.all_enemys:
+            self.next_wave_timer = None
+            return
+
+        # Checks if the next wave timer is None and if it is, it sets it to 3 seconds. This way, the player has 3 seconds to prepare for the next wave of enemies.
+        if self.next_wave_timer is None:
+            self.next_wave_timer = 3.0
+
+        self.next_wave_timer -= self.dt
+        if self.next_wave_timer <= 0:
+            self.wave_number += 1
+            #checks how many enemies to spawn based on the number of spawn points and the wave number. The more spawn points and the higher the wave number, the more enemies will spawn.
+            self.enemy_count = len(self.enemy_spawn_points) + self.wave_number - 1
+            self.spawn_enemies(self.enemy_count)
+            self.next_wave_timer = None
+
+    def spawn_enemies(self, enemy_count):
+        enemy_width = 260
+        enemy_height = 180
+        #Occupied rects is a list of rects that are already occupied by enemies. This is used to make sure that enemies don't spawn on top of each other.
+        occupied_rects = [enemy.rect.copy() for enemy in self.all_enemys]
+
+        #Generate a list of candidate spawn positions. This is done by generating a list of random positions. The number of candidates is 50 times the number of enemies to spawn. This way, there are enough candidates to choose from.
+        candidates = [(randint(enemy_width // 2, WIDTH - enemy_width // 2), 
+                       randint(enemy_height // 2, HEIGHT - enemy_height // 2))
+                       for _ in range(enemy_count * 50)]
+
+        player_buffer = self.player.rect.inflate(TILESIZE * 2, TILESIZE * 32)  # Create a buffer around the player to prevent spawning too close
+        spawned = 0
+        for x, y in candidates:
+            spawn_rect = pg.Rect(0, 0, enemy_width, enemy_height)
+            spawn_rect.center = (x, y)
+
+            if spawn_rect.colliderect(player_buffer):
+                continue
+            if any(spawn_rect.colliderect(wall.rect) for wall in self.all_walls):
+                continue
+            if any(spawn_rect.colliderect(rect) for rect in occupied_rects):
+                continue
+
+            Enemy(self, x, y)
+            occupied_rects.append(spawn_rect)
+            spawned += 1
+            if spawned == enemy_count:
+                break
+
+        if spawned < enemy_count:
+            print(f"Only spawned {spawned} of {enemy_count} enemies; " 
+                  "there are not enough safe spawn locations.")
 
     # makes text on the screen anywhere using x and y
     def draw_text(self, text, size, color, x, y):
@@ -241,6 +306,8 @@ class Game:
         self.draw_text("Frames Per Second (FPS): " + str(floor(1/self.dt) ), 24, White, WIDTH/2, HEIGHT/32)
         # self.draw_text(f"Coins: {self.player.coins}", 24, Yellow, WIDTH/2, WIDTH/10)
         self.draw_text(f"Highscore: {self.highscore}", 24, Red, WIDTH/6, WIDTH/32)
+        if self.enemy_spawn_points:
+            self.draw_text(f"Wave: {self.wave_number}", 24, White, WIDTH * 5 / 6, HEIGHT / 32)
 
         pg.display.flip()
 

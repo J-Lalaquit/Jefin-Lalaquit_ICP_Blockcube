@@ -233,18 +233,20 @@ class Player(Sprite):
 #Enemy Class
 #Copied all the code from the Player class but changed some stuff
 class Enemy(Sprite):
+    #Asked ChatGPT to help fix the game lagging issue when multiple enemies spawned. It sugested caching the idle frames so they aren't loaded multiple times for each enemy. I used the prompt: "In pygame, how can I fix the game lagging issue when multiple enemies are spawned?" to get this code.
+    #Created a variable to cache the idle frames so that they are not loaded multiple times for each enemy
+    idle_frames_cache = {}
+
     def __init__(self, game, x, y):
         self.groups = game.all_sprites, game.all_enemys
         Sprite.__init__(self, self.groups)
         self.game = game
-        # this provides us wtih raster images
-        self.spritesheet = SpriteSheet(path.join(self.game.img_dir, "Chomp-Copter-Spritesheet.png"))
         self.image = pg.Surface((TILESIZE, TILESIZE), pg.SRCALPHA)
         self.rect = self.image.get_rect()
         # self.vx, self.vy = 0,0
         self.speed = 100 # speed of the enemy
         self.vel = vec(0,0)
-        self.pos = vec(x,y) * TILESIZE
+        self.pos = vec(x, y)
         self.hit_rect = ENEMY_HIT_RECT.copy()
         self.hit_rect.center = self.pos
         self.current_frame = 0
@@ -258,21 +260,31 @@ class Enemy(Sprite):
 
     #Does Enenmy anims
     def load_images(self):
-        self.idle_frames = [self.spritesheet.get_image(0, 0, 378, 260), 
-                            self.spritesheet.get_image(378, 0, 378, 260), 
-                            self.spritesheet.get_image(756, 0, 378, 260),
-                            self.spritesheet.get_image(1134, 0, 378, 260),
-                            self.spritesheet.get_image(0, 260, 378, 260),
-                            self.spritesheet.get_image(378, 260, 378, 260),
-                            self.spritesheet.get_image(756, 260, 378, 260),
-                            self.spritesheet.get_image(1134, 260, 378, 260),
-                            self.spritesheet.get_image(0, 520, 378, 260),
-                            self.spritesheet.get_image(378, 520, 378, 260),
-                            self.spritesheet.get_image(756, 520, 378, 260),
-                            self.spritesheet.get_image(1134, 520, 378, 260)]
         self.enemy_width = TILESIZE * 4
         self.enemy_size = (self.enemy_width, round(self.enemy_width * 260 / 378))
-        self.idle_frames = [pg.transform.scale(frame, self.enemy_size) for frame in self.idle_frames]
+        spritesheet_path = path.join(self.game.img_dir, "Chomp-Copter-Spritesheet.png")
+
+        if spritesheet_path not in Enemy._idle_frames_cache:
+            self.spritesheet = SpriteSheet(spritesheet_path)
+            frames = [
+                self.spritesheet.get_image(0, 0, 378, 260),
+                self.spritesheet.get_image(378, 0, 378, 260),
+                self.spritesheet.get_image(756, 0, 378, 260),
+                self.spritesheet.get_image(1134, 0, 378, 260),
+                self.spritesheet.get_image(0, 260, 378, 260),
+                self.spritesheet.get_image(378, 260, 378, 260),
+                self.spritesheet.get_image(756, 260, 378, 260),
+                self.spritesheet.get_image(1134, 260, 378, 260),
+                self.spritesheet.get_image(0, 520, 378, 260),
+                self.spritesheet.get_image(378, 520, 378, 260),
+                self.spritesheet.get_image(756, 520, 378, 260),
+                self.spritesheet.get_image(1134, 520, 378, 260),
+            ]
+            
+            Enemy._idle_frames_cache[spritesheet_path] = [
+                pg.transform.scale(frame, self.enemy_size) for frame in frames]
+
+        self.idle_frames = Enemy._idle_frames_cache[spritesheet_path]
         self.image = self.idle_frames[0]
         self.rect = self.image.get_rect(center=self.pos)
     def animate(self):
