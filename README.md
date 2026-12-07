@@ -1,2 +1,2 @@
-# Jefin-Lalaquit_ICP_Blockcube
+# Jefin-Lalaquit_ICP_Blocky_Fighters
 
