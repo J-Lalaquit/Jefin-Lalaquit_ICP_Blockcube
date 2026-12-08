@@ -115,6 +115,7 @@ class Game:
         self.all_tiles = pg.sprite.Group()
         self.all_projectiles = pg.sprite.Group()
         self.all_powerups = pg.sprite.Group()
+        self.all_smoke_effects = pg.sprite.Group()
 
         #Wave Stuff
         self.enemy_spawn_points = []
@@ -216,6 +217,7 @@ class Game:
         self.cloud_x = (self.cloud_x + self.cloud_speed * self.dt) % self.clouds.get_width()
 
         self.all_sprites.update()
+        self.all_smoke_effects.update()
         self.all_projectiles.update()
         if self.next_level is not None:
             next_level = self.next_level
@@ -317,11 +319,13 @@ class Game:
         self.all_tiles.draw(self.screen)
         # Made the walls invissible by not drawing them. This way, the player can see the background and clouds behind the walls.
         self.all_projectiles.draw(self.screen) # Draws first so player can cover it
+        self.all_smoke_effects.draw(self.screen)
         self.all_sprites.draw(self.screen)
         # pg.draw.rect(self.screen, Red, self.no_enemy_spawn_zone, 0)
         # if level_name == "level1.txt":
         self.draw_text("Frames Per Second (FPS): " + str(floor(1/self.dt) ), 24, White, WIDTH/2, HEIGHT/32)
         # self.draw_text(f"Coins: {self.player.coins}", 24, Yellow, WIDTH/2, WIDTH/10)
+        self.draw_text(f"Health: {self.player.health}", 24, Green, WIDTH/2, HEIGHT/12)
         self.draw_text(f"Highscore: {self.highscore}", 24, Red, WIDTH/6, WIDTH/32)
         if self.enemy_spawn_points:
             self.draw_text(f"Wave: {self.wave_number}", 24, White, WIDTH * 5 / 6, HEIGHT / 32)

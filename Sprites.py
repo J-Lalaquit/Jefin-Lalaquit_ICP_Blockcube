@@ -68,6 +68,9 @@ class Player(Sprite):
         self.moving = False
         # self.cofric = -0.1
         self.coins = 0
+        self.health = 10
+        self.Iframe_cooldown = 1.0
+        self.Iframes = 0.0
         # Projectile stuff
         self.proj_color = Yellow
         self.effect_color = Yellow
@@ -75,6 +78,9 @@ class Player(Sprite):
         self.homing_shots = False
         self.shoot_cooldown = 100
         self.last_shot = pg.time.get_ticks() - self.shoot_cooldown
+        #Smoke and particle stuff:
+        self.smoke_timer = 0
+        self.smoke_direction = vec(1, 0)
         #Player instantiated:
         print("player instance created")
         self.load_images()
@@ -222,6 +228,34 @@ class Player(Sprite):
         collide_with_walls(self, self.game.all_walls, 'y')
         self.rect.center = self.hit_rect.center
 
+        #Makes sure the Iframe timer doesnt go beow zero and decreases the Iframe timer by the delta time
+        self.Iframes = max(0.0, self.Iframes - self.game.dt)
+        touching_enemy = any(self.hit_rect.colliderect(enemy.hit_rect)
+                             for enemy in self.game.all_enemys
+                             )
+        if touching_enemy and self.Iframes <= 0 and self.health > 0:
+            #Makes sure the player can't go below 0 health
+            self.health = max(0, self.health - 1)
+            self.Iframes = self.Iframe_cooldown
+
+        #Smoke effect code
+        self.smoke_timer += self.game.dt
+        #Checks if the smoke timer is greater than or equal to 0.045 seconds, if it is then it will create a smoke effect and reset the smoke timer
+        if self.smoke_timer >= 0.05:
+            self.smoke_timer -= 0.075
+            # Keep the smoke direction fixed behind the player, even while backing up.
+            direction = self.smoke_direction
+            #half_extent is the distance from the center of the player to the edge of the player in the direction of the smoke
+            half_extent = (abs(direction.x) * self.rect.width / 2 + abs(direction.y) * self.rect.height / 2)
+            offset = half_extent - 50
+            player_velocity = self.vel / max(self.game.dt, 0.001)
+            SmokeEffect(self.game, 
+                        self.rect.centerx - direction.x * offset,
+                        self.rect.centery - direction.y * offset,
+                        direction,
+                        player_velocity,
+                        )
+
         tiles_touched = pg.sprite.spritecollide(self, self.game.all_tiles, False)
         #Teleporter code: If the player touches a tile with the variant 'teleporter' then it will load the next level based on the current level
         if any(tile.variant == 'teleporter' for tile in tiles_touched):
@@ -229,6 +263,42 @@ class Player(Sprite):
                            'The_Sea.txt': 'level3.txt',
                            'level3.txt': 'level1.txt'}
             self.game.next_level = level_links.get(self.game.current_level)
+
+# Smoke Effect class
+# 
+class SmokeEffect(Sprite):
+    def __init__(self, game, x, y, direction, player_velocity):
+        self.groups = game.all_smoke_effects
+        Sprite.__init__(self, self.groups)
+        self.game = game
+        self.pos = vec(x, y)
+        backward_speed = max(0, -player_velocity.dot(direction))
+        # Adds some random variation to the smoke speed and direction
+        self.vel = -direction * (300 + backward_speed) + vec(randint(-12, 12), randint(-24, 24))
+        self.age = 0
+        self.duration = 1
+        self.max_size = randint(68, 128)
+
+        self.og_image = pg.Surface((32, 32), pg.SRCALPHA)
+        pg.draw.circle(self.og_image, (155, 155, 155, 180), (12, 19), 10)
+        # pg.draw.circle(self.og_image, (185, 185, 185, 115), (19, 17), 10)
+        # pg.draw.circle(self.og_image, (170, 170, 170, 120), (15, 11), 8)
+        self.image = self.og_image
+        self.rect = self.image.get_rect(center=(x, y))
+
+    def update(self):
+        self.age += self.game.dt
+        if self.age >= self.duration:
+            self.kill()
+            return
+
+        #copied the code from the ExplosionEffect class to make the smoke effect grow and fade out over time
+        progress = self.age / self.duration
+        size = round(22 + (self.max_size - 22) * min(progress * 1.5, 1))
+        self.image = pg.transform.smoothscale(self.og_image, (size, size))
+        self.image.set_alpha(round(180 * (1 - progress) ** 1.5))
+        self.pos += self.vel * self.game.dt
+        self.rect = self.image.get_rect(center=(round(self.pos.x), round(self.pos.y)))
 
 #Enemy Class
 #Copied all the code from the Player class but changed some stuff
