@@ -120,6 +120,7 @@ class Game:
         self.enemy_spawn_points = []
         self.wave_number = 1
         self.next_wave_timer = None
+        self.no_enemy_spawn_zone = pg.Rect(0, 0, WIDTH/2.5, HEIGHT)
 
         if level_name == 'level1.txt':
             self.wall = Wall(self,6,7)
@@ -224,6 +225,22 @@ class Game:
 
         self.update_enemy_waves()
 
+    def start_screen(self):
+        self.screen.fill(Bg_Color)
+        self.draw_text(f"{TITLE}", 64, White, WIDTH / 2, HEIGHT / 4)
+        self.draw_text("Press E to start", 32, White, WIDTH / 2, HEIGHT / 2)
+        pg.display.flip()
+
+        while self.running:
+            self.clock.tick(FPS)
+            for event in pg.event.get():
+                if event.type == pg.QUIT:
+                    self.running = False
+                    return
+                if event.type == pg.KEYDOWN:
+                    if event.key == pg.K_e:
+                        return
+
     def update_enemy_waves(self):
         if not self.enemy_spawn_points or self.all_enemys:
             self.next_wave_timer = None
@@ -242,8 +259,8 @@ class Game:
             self.next_wave_timer = None
 
     def spawn_enemies(self, enemy_count):
-        enemy_width = 260
-        enemy_height = 180
+        enemy_width = 180
+        enemy_height = 60
         #Occupied rects is a list of rects that are already occupied by enemies. This is used to make sure that enemies don't spawn on top of each other.
         occupied_rects = [enemy.rect.copy() for enemy in self.all_enemys]
 
@@ -252,13 +269,12 @@ class Game:
                        randint(enemy_height // 2, HEIGHT - enemy_height // 2))
                        for _ in range(enemy_count * 50)]
 
-        player_buffer = self.player.rect.inflate(TILESIZE * 2, TILESIZE * 32)  # Create a buffer around the player to prevent spawning too close
         spawned = 0
         for x, y in candidates:
             spawn_rect = pg.Rect(0, 0, enemy_width, enemy_height)
             spawn_rect.center = (x, y)
 
-            if spawn_rect.colliderect(player_buffer):
+            if spawn_rect.colliderect(self.no_enemy_spawn_zone):
                 continue
             if any(spawn_rect.colliderect(wall.rect) for wall in self.all_walls):
                 continue
@@ -278,7 +294,7 @@ class Game:
     # makes text on the screen anywhere using x and y
     def draw_text(self, text, size, color, x, y):
         #changes font of the text
-        font_name = pg.font.match_font('comicsans')
+        font_name = pg.font.match_font('Lemon Milk Bold')
         # instantiate the Font class
         font = pg.font.Font(font_name, size)
         text_surface = font.render(text, True, color)
@@ -302,6 +318,7 @@ class Game:
         # Made the walls invissible by not drawing them. This way, the player can see the background and clouds behind the walls.
         self.all_projectiles.draw(self.screen) # Draws first so player can cover it
         self.all_sprites.draw(self.screen)
+        # pg.draw.rect(self.screen, Red, self.no_enemy_spawn_zone, 0)
         # if level_name == "level1.txt":
         self.draw_text("Frames Per Second (FPS): " + str(floor(1/self.dt) ), 24, White, WIDTH/2, HEIGHT/32)
         # self.draw_text(f"Coins: {self.player.coins}", 24, Yellow, WIDTH/2, WIDTH/10)
@@ -314,8 +331,12 @@ class Game:
 if __name__ == "__main__":
     g = Game()
 
+
 while g.running:
-    g.new()
-    g.run()
+    g.start_screen()
+
+    while g.playing:
+        g.new()
+        g.run()
 
 pg.quit()

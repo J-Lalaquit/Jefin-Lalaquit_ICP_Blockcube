@@ -264,7 +264,7 @@ class Enemy(Sprite):
         self.enemy_size = (self.enemy_width, round(self.enemy_width * 260 / 378))
         spritesheet_path = path.join(self.game.img_dir, "Chomp-Copter-Spritesheet.png")
 
-        if spritesheet_path not in Enemy._idle_frames_cache:
+        if spritesheet_path not in self.idle_frames_cache:
             self.spritesheet = SpriteSheet(spritesheet_path)
             frames = [
                 self.spritesheet.get_image(0, 0, 378, 260),
@@ -281,10 +281,10 @@ class Enemy(Sprite):
                 self.spritesheet.get_image(1134, 520, 378, 260),
             ]
             
-            Enemy._idle_frames_cache[spritesheet_path] = [
+            self.idle_frames_cache[spritesheet_path] = [
                 pg.transform.scale(frame, self.enemy_size) for frame in frames]
 
-        self.idle_frames = Enemy._idle_frames_cache[spritesheet_path]
+        self.idle_frames = self.idle_frames_cache[spritesheet_path]
         self.image = self.idle_frames[0]
         self.rect = self.image.get_rect(center=self.pos)
     def animate(self):
