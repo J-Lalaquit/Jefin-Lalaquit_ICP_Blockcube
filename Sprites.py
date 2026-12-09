@@ -75,9 +75,13 @@ class Player(Sprite):
         self.proj_color = Yellow
         self.effect_color = Yellow
         self.proj_damage = 1
+        self.laser_mode = False
         self.homing_shots = False
         self.shoot_cooldown = 100
         self.last_shot = pg.time.get_ticks() - self.shoot_cooldown
+        #Laser sound cooldown stuff so that the laser sound doesn't play too often when the player is holding down the shoot button
+        self.laser_sound_cooldown = 500 # miliseconds btw
+        self.last_laser_sound = -self.laser_sound_cooldown
         #Smoke and particle stuff:
         self.smoke_timer = 0
         self.smoke_direction = vec(1, 0)
@@ -121,7 +125,13 @@ class Player(Sprite):
 
         Projectile(self.game, x, y, TILESIZE/2, TILESIZE/6, 10, 0, self.proj_color, self.proj_damage, self.homing_shots)
         ShootStarEffect(self.game, x, y, self.effect_color)
-        self.game.projshot02_snd.play()
+        if self.laser_mode:
+            now = pg.time.get_ticks()
+            if now - self.last_laser_sound >= self.laser_sound_cooldown:
+                self.game.laser_shoot_snd.play()
+                self.last_laser_sound = now
+        else:
+            self.game.projshot02_snd.play()
 
     def jump(self):
         pass
@@ -195,6 +205,8 @@ class Player(Sprite):
             #Red powerup makes the projectile red and decreases the shot cooldown, while green powerup makes the projectile green and increases the damage to 2 and increases the shot cooldown
             if powerup.variant == 'Laser_Powerup':
                 self.proj_color = Red
+                self.laser_mode = True
+                self.proj_damage = 1
                 self.shoot_cooldown = 10
                 self.homing_shots = False
                 self.particle_color = Red
@@ -202,6 +214,7 @@ class Player(Sprite):
             elif powerup.variant == 'Strength_Powerup':
                 self.proj_color = Green
                 self.proj_damage = 2
+                self.laser_mode = False
                 self.shoot_cooldown = 150
                 self.homing_shots = False
                 self.particle_color = Green
@@ -210,6 +223,7 @@ class Player(Sprite):
                 self.proj_color = Orange
                 self.homing_shots = True
                 self.proj_damage = 1
+                self.laser_mode = False
                 self.shoot_cooldown = 100
                 self.particle_color = Pumpkin_Orange
                 self.effect_color = Orange
@@ -322,6 +336,9 @@ class Enemy(Sprite):
         self.current_frame = 0
         self.last_update = 0
         self.health = 10
+        # Flash effect stuff
+        self.hit_flash_duration = 0.05
+        self.hit_flash_timer = 0
         # The states of the enemy
         self.jumping = False
         self.moving = False
@@ -376,6 +393,16 @@ class Enemy(Sprite):
                 self.rect = self.image.get_rect()
                 self.rect.bottom = bottom
 
+    def update_hit_flash(self):
+        self.hit_flash_timer = max(0, self.hit_flash_timer - self.game.dt)
+        frame = self.idle_frames[self.current_frame]
+        if self.hit_flash_timer > 0:
+            self.image = frame.copy()
+            self.image.fill(White, special_flags=pg.BLEND_RGB_MAX)
+            self.image.set_alpha(200) #Makes the flash a tiny bit transparent
+        else:
+            self.image = frame
+
     #Makes the enemy chase the player
     def follow(self, obj):
         Direction = vec(obj.rect.centerx - self.rect.centerx, obj.rect.centery - self.rect.centery)
@@ -386,6 +413,7 @@ class Enemy(Sprite):
     #Updates enemy pos, chasing, and collsion        
     def update(self):
         self.animate()
+        self.update_hit_flash()
         self.follow(self.game.player)
         self.rect.center = self.pos
         self.pos += self.vel * self.speed * self.game.dt
@@ -399,6 +427,7 @@ class Enemy(Sprite):
         hits = pg.sprite.spritecollide(self, self.game.all_projectiles, True, collide_hit_rect)
         if hits:
             print(f"Enemy hit by projectile. Health: {self.health}")
+            self.hit_flash_timer = self.hit_flash_duration
             #Decreases the health of the enemy by the number of hits it took
             self.health -= sum(projectile.damage for projectile in hits)
             #If the health of the enemy is less than or equal to 0 then it will die and play the death sound

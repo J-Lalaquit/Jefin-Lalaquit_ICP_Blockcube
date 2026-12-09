@@ -78,6 +78,8 @@ class Game:
         self.enemydeath03_snd = pg.mixer.Sound(path.join(self.snd_dir, "Enemy-poof.wav"))
         self.projshot_snd = pg.mixer.Sound(path.join(self.snd_dir, "FW-Shot06.wav"))
         self.projshot02_snd = pg.mixer.Sound(path.join(self.snd_dir, "Fw-shot.wav"))
+        self.laser_shoot_snd = pg.mixer.Sound(path.join(self.snd_dir, "Fire-Laser.wav"))
+        self.laser_shoot_snd.set_volume(0.5) # Turned down the volum of tehe laser by 50% because it was too loud
         self.collectpowerup_snd = pg.mixer.Sound(path.join(self.snd_dir, "FW-Powerup55.wav"))
 
     #Checks if the file exists and if it doesn't it makes one
@@ -240,6 +242,9 @@ class Game:
                     self.running = False
                     return
                 if event.type == pg.KEYDOWN:
+                    if event.key == pg.K_ESCAPE:
+                        self.running = False
+                        return
                     if event.key == pg.K_e:
                         return
 
@@ -339,7 +344,7 @@ if __name__ == "__main__":
 while g.running:
     g.start_screen()
 
-    while g.playing:
+    while g.playing and g.running:
         g.new()
         g.run()
 
