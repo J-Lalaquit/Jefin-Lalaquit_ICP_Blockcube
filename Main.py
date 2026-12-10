@@ -19,6 +19,15 @@ Freedom: You can move freely around the battlefield and collect power-ups to get
 
 """
 
+"""
+To Do List (cuz i'm bored and forget stuff):
+1. Create a boss enemy that is bigger and stronger than the regular enemies. It should have more health and deal more damage. It should also have a unique attack pattern that the player has to learn in order to defeat it.
+2. Create a results screen that shows the player's score, enemies defeated, remaining health, and overall performance. It should also have a button to restart the game or go back to the main menu.
+3. Add more enemy variety with different attack patterns and behaviors.
+4.Add character voicelines & dialogues
+
+"""
+
 #importing pygame as pg to give it the nickname "pg"
 import pygame as pg
 from Settings import *
