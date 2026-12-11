@@ -328,7 +328,7 @@ class Enemy(Sprite):
         self.image = pg.Surface((TILESIZE, TILESIZE), pg.SRCALPHA)
         self.rect = self.image.get_rect()
         # self.vx, self.vy = 0,0
-        self.speed = 100 # speed of the enemy
+        self.speed = 250 # speed of the enemy
         self.vel = vec(0,0)
         self.pos = vec(x, y)
         self.hit_rect = ENEMY_HIT_RECT.copy()
@@ -415,12 +415,19 @@ class Enemy(Sprite):
         self.animate()
         self.update_hit_flash()
         self.follow(self.game.player)
-        self.rect.center = self.pos
         self.pos += self.vel * self.speed * self.game.dt
-        self.hit_rect.centerx = self.pos.x
-        collide_with_walls(self, self.game.all_walls, 'x')
-        self.hit_rect.centery = self.pos.y
-        collide_with_walls(self, self.game.all_walls, 'y')
+        self.hit_rect.center = self.pos
+        self.rect.center = self.pos
+
+        #Checks when enemy is in boundary otherwise it will not collide with walls and will be able to enter the screen from off-screen
+        # Let enemies pass the perimeter walls as they enter from off-screen.
+        if (self.rect.left >= 0 and self.rect.right <= WIDTH
+                and self.rect.top >= 0 and self.rect.bottom <= HEIGHT):
+            self.hit_rect.centerx = self.pos.x
+            collide_with_walls(self, self.game.all_walls, 'x')
+            self.hit_rect.centery = self.pos.y
+            collide_with_walls(self, self.game.all_walls, 'y')
+
         self.rect.center = self.hit_rect.center
 
         #Copied the code from the player class to make the enemy die when hit by a projectile
