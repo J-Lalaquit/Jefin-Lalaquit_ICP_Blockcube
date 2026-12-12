@@ -68,7 +68,7 @@ class Player(Sprite):
         self.moving = False
         # self.cofric = -0.1
         self.coins = 0
-        self.max_health = 10
+        self.max_health = PLAYER_MAX_HEALTH
         self.health = self.max_health
         self.Iframe_cooldown = 1.0
         self.Iframes = 0.0
@@ -245,12 +245,19 @@ class Player(Sprite):
 
         #Makes sure the Iframe timer doesnt go beow zero and decreases the Iframe timer by the delta time
         self.Iframes = max(0.0, self.Iframes - self.game.dt)
-        touching_enemy = any(self.hit_rect.colliderect(enemy.hit_rect)
-                             for enemy in self.game.all_enemys
-                             )
-        if touching_enemy and self.Iframes <= 0 and self.health > 0:
+        touching_enemy = any( 
+            self.hit_rect.colliderect(enemy.hit_rect) for enemy in self.game.all_enemys)
+        touching_boss = any(self.hit_rect.colliderect(boss.hit_rect) for boss in self.game.all_bosses)
+        if (touching_enemy or touching_boss) and self.Iframes <= 0 and self.health > 0:
             #Makes sure the player can't go below 0 health
             self.health = max(0, self.health - 1)
+            self.Iframes = self.Iframe_cooldown
+
+        boss_projectile_hits = pg.sprite.spritecollide(
+            self, self.game.all_boss_projectiles, True, collide_hit_rect)
+        if boss_projectile_hits and self.Iframes <= 0 and self.health > 0:
+            damage = sum(projectile.damage for projectile in boss_projectile_hits)
+            self.health = max(0, self.health - damage)
             self.Iframes = self.Iframe_cooldown
 
         #Smoke effect code
@@ -336,7 +343,7 @@ class Enemy(Sprite):
         self.hit_rect.center = self.pos
         self.current_frame = 0
         self.last_update = 0
-        self.health = 10
+        self.health = ENEMY_HEALTH
         # Flash effect stuff
         self.hit_flash_duration = 0.05
         self.hit_flash_timer = 0
@@ -445,16 +452,194 @@ class Enemy(Sprite):
                 self.explosion = ExplosionEffect(self.game, self.rect.centerx, self.rect.centery)
                 self.kill()
 
+#Boss Class
+#Boss inherits from Enemy so it starts as an enemy type, then sets its own stats,
+#sprites, movement, and attacks instead of using Enemy's default behavior 
+class Boss(Enemy):
+    def __init__(self, game, x, y):
+        self.groups = game.all_sprites, game.all_bosses
+        Sprite.__init__(self, self.groups)
+        self.game = game
+        self.intro_target = vec(x, y)
+        self.pos = vec(WIDTH + BOSS_INTRO_START_OFFSET, y)
+        self.introducing = True
+        #Boss Health
+        self.max_health = BOSS_MAX_HEALTH
+        self.health = self.max_health
+
+        self.current_frame = 0
+        self.last_update = 0
+        #Flash effect stuff
+        self.hit_flash_duration = .08
+        self.hit_flash_timer = 0
+        self.jumping = False
+        self.moving = False
+        #Boss attack
+        self.attack_timer = 0.0
+        self.radial_timer = BOSS_RADIAL_INITIAL_DELAY
+        self.load_images()
+        #Boss hitbox
+        self.hit_rect = pg.Rect(0, 0,
+            round(self.rect.width * BOSS_HIT_RECT_WIDTH_RATIO),
+            round(self.rect.height * BOSS_HIT_RECT_HEIGHT_RATIO))
+        self.hit_rect.center = self.pos
+        print("boss instance created")
+
+    def load_images(self):
+        boss_width = BOSS_WIDTH
+        boss_size = (boss_width, round(boss_width * 520 / 756))
+        spritesheet_path = path.join(self.game.img_dir, "Blockdozer-Spritesheet-V02.png")
+        spritesheet = SpriteSheet(spritesheet_path)
+
+        frames = [
+            spritesheet.get_image(0, 0, 756, 520),
+            spritesheet.get_image(756, 0, 756, 520),
+            spritesheet.get_image(1512, 0, 756, 520),
+            spritesheet.get_image(2268, 0, 756, 520),
+            #
+            spritesheet.get_image(0, 520, 756, 520),
+            spritesheet.get_image(756, 520, 756, 520),
+            spritesheet.get_image(1512, 520, 756, 520),
+            spritesheet.get_image(2268, 520, 756, 520),
+            #
+            spritesheet.get_image(0, 1040, 756, 520),
+            spritesheet.get_image(756, 1040, 756, 520),
+            spritesheet.get_image(1512, 1040, 756, 520),
+            spritesheet.get_image(2268, 1040, 756, 520),
+        ]
+        self.idle_frames = [pg.transform.scale(frame, boss_size) for frame in frames]
+        self.idle_masks = []
+
+        # Asked ChatGPT on how to create pixel perfect hitboxes.
+        # I used the prompt "How can I create pixel perfect hitboxes in pygame?" to get this code.
+        for frame in self.idle_frames:
+            mask_surface = frame.copy()
+            mask_surface.set_colorkey(None)
+            self.idle_masks.append(pg.mask.from_surface(mask_surface))
+        self.image = self.idle_frames[0]
+        self.mask = self.idle_masks[0]
+        self.rect = self.image.get_rect(center=(round(self.pos.x), round(self.pos.y)))
+
+    def aimed_burst(self):
+        direction = vec(self.game.player.rect.center) - vec(self.rect.center)
+        if direction.length_squared() == 0:
+            direction = vec(-1, 0)
+        else:
+            direction = direction.normalize()
+
+        for angle_offset in (-18, 0, 18):
+            angle = direction.as_polar()[1] + angle_offset
+            velocity = vec(1, 0).rotate(angle) * BOSS_AIMED_PROJECTILE_SPEED
+            BossProjectile(self.game, self.rect.centerx - 40,
+                           self.rect.centery, velocity, BOSS_AIMED_PROJECTILE_DAMAGE)
+
+    def radial_burst(self):
+        #Fires projectiles evenly in a full circle every 30 degrees.
+        for angle in range(0, 360, 30):
+            direction = vec(1, 0).rotate(angle)
+            BossProjectile(self.game, self.rect.centerx,
+                           self.rect.centery,
+                           direction * BOSS_RADIAL_PROJECTILE_SPEED,
+                           BOSS_RADIAL_PROJECTILE_DAMAGE)
+
+    def update(self):
+        self.animate()
+        self.update_hit_flash()
+
+        if self.introducing:
+            direction = self.intro_target - self.pos
+            if direction.length() > 6:
+                self.pos += direction.normalize() * BOSS_INTRO_SPEED * self.game.dt
+            else:
+                self.pos = self.intro_target
+                self.introducing = False
+                self.attack_timer = BOSS_AIMED_ATTACK_COOLDOWN
+                self.radial_timer = BOSS_RADIAL_INITIAL_DELAY
+
+        self.rect.center = (round(self.pos.x), round(self.pos.y))
+        self.hit_rect.center = self.rect.center
+        self.mask = self.idle_masks[self.current_frame]
+
+        if not self.introducing:
+            self.attack_timer -= self.game.dt
+            if self.attack_timer <= 0:
+                self.aimed_burst()
+                self.attack_timer = BOSS_AIMED_ATTACK_COOLDOWN
+
+            self.radial_timer -= self.game.dt
+            if self.radial_timer <= 0:
+                self.radial_burst()
+                self.radial_timer = BOSS_RADIAL_ATTACK_COOLDOWN
+
+        hits = pg.sprite.spritecollide(self, self.game.all_projectiles, True, pg.sprite.collide_mask)
+        if hits:
+            self.hit_flash_timer = self.hit_flash_duration
+            self.health -= sum(projectile.damage for projectile in hits)
+            if self.health <= 0:
+                self.health = 0
+                self.game.boss_defeated = True
+                self.game.enemydeath_snd.play()
+                # TODO: Switch to the dedicated boss explosion sound when its file is added.
+                BossDeathEffect(self.game, self.image, self.rect.center)
+                self.kill()
+
+class BossDeathEffect(Sprite):
+    def __init__(self, game, image, center):
+        self.groups = game.all_sprites
+        Sprite.__init__(self, self.groups)
+        self.game = game
+        self.original_image = image.copy()
+        self.image = self.original_image
+        self.pos = vec(center)
+        self.rect = self.image.get_rect(center=center)
+        self.age = 0.0
+        self.burst_timer = 0.0
+
+    def update(self):
+        self.age += self.game.dt
+        #Makes the boss sink down
+        self.pos.y += BOSS_DEATH_SPEED * self.game.dt
+        self.rect = self.image.get_rect(
+            center=(round(self.pos.x), round(self.pos.y)))
+
+        self.burst_timer -= self.game.dt
+        if self.burst_timer <= 0:
+            #Keeps mini explosions inside the boss sprite 
+            padding_x = self.rect.width // 5
+            padding_y = self.rect.height // 5
+            x = randint(self.rect.left + padding_x, self.rect.right - padding_x)
+            y = randint(self.rect.top + padding_y, self.rect.bottom - padding_y)
+            ExplosionEffect(self.game, x, y, scale=.7)
+            #Spawns a bunch of orange particles with each burst
+            for _ in range(16):
+                Particle(self.game, x, y, Pumpkin_Orange)
+            self.burst_timer = BOSS_DEATH_BURST_INTERVAL
+
+        #Final explosion + removes effects once time is up
+        if self.age >= BOSS_DEATH_DURATION:
+            ExplosionEffect(self.game, self.rect.centerx, self.rect.centery, scale = 5)
+            self.kill()
+            return
+
+        #Starts fading out in the last 0.75 seconds
+        fade_start = BOSS_DEATH_DURATION - 0.75
+        if self.age > fade_start:
+            self.image = self.original_image.copy()
+            self.image.set_alpha(round(
+                255 * (BOSS_DEATH_DURATION - self.age)
+                / (BOSS_DEATH_DURATION - fade_start)))
+
 # Explosion Effect class
 class ExplosionEffect(Sprite):
-    def __init__(self, game, x, y):
+    def __init__(self, game, x, y, scale=1):
         self.groups = game.all_sprites
         Sprite.__init__(self, self.groups)
         self.game = game
         self.x, self.y = x, y
         self.age = 0
         self.duration = 0.25  # The explosion lasts for 0.25 seconds.
-        self.size = TILESIZE * 4
+        self.scale = scale
+        self.size = TILESIZE * 4 * scale
         self.image = pg.Surface((self.size, self.size), pg.SRCALPHA)
         self.rect = self.image.get_rect(center=(x, y))
 
@@ -466,7 +651,7 @@ class ExplosionEffect(Sprite):
             return
 
         progress = self.age / self.duration
-        radius = round(3 + progress * TILESIZE * 3 * (1 - progress))  # The radius grows and then shrinks
+        radius = round(3 + TILESIZE * 3 * self.scale * progress* (1 - progress))  # The radius grows and then shrinks
         alpha = round(255 * (1 - progress)) # The alpha fades out over time
         center = (self.size // 2, self.size // 2) 
 
@@ -524,7 +709,10 @@ class Projectile(Sprite):
         """
         if self.homing:
             velocity = vec(self.speed_x, self.speed_y)
-            enemies = self.game.all_enemys.sprites()
+            enemies = (
+                self.game.all_enemys.sprites()
+                + self.game.all_bosses.sprites()
+            )
             if enemies:
                 target = min(
                     enemies,
@@ -543,10 +731,30 @@ class Projectile(Sprite):
         if self.rect.y < 0 or self.rect.y > HEIGHT or self.rect.x < 0 or self.rect.x > WIDTH:
             self.kill()
 
-"""
+class BossProjectile(Sprite):
+    def __init__(self, game, x, y, velocity, damage):
+        self.groups = game.all_boss_projectiles
+        Sprite.__init__(self, self.groups)
+        self.game = game
+        center = BOSS_PROJECTILE_SIZE // 2
+        self.image = pg.Surface((BOSS_PROJECTILE_SIZE, BOSS_PROJECTILE_SIZE), pg.SRCALPHA)
+        
+        pg.draw.circle(self.image, Red, (center, center),BOSS_PROJECTILE_SIZE // 2 - 1)
+        pg.draw.circle(self.image, White, (center, center),BOSS_PROJECTILE_SIZE // 6)
+        self.rect = self.image.get_rect(center=(x, y))
+        self.pos = vec(x, y)
+        self.velocity = velocity
+        self.damage = damage
+
+    def update(self):
+        self.pos += self.velocity * self.game.dt
+        self.rect.center = (round(self.pos.x), round(self.pos.y))
+        if (self.rect.right < 0 or self.rect.left > WIDTH
+                or self.rect.bottom < 0 or self.rect.top > HEIGHT):
+            self.kill()
+
 #Asked ChatGPT to make a shooting star effect that rotates and flashes. 
 #I used the prompt: "Make a shooting star effect in pygame that rotates and flashes." to get this code.
-"""
 class ShootStarEffect(Sprite):
     def __init__(self, game, x, y, color):
         # Add the effect to the group that the game already updates and draws.

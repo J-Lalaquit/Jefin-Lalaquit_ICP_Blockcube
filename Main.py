@@ -128,6 +128,8 @@ class Game:
         self.all_projectiles = pg.sprite.Group()
         self.all_powerups = pg.sprite.Group()
         self.all_smoke_effects = pg.sprite.Group()
+        self.all_bosses = pg.sprite.Group()
+        self.all_boss_projectiles = pg.sprite.Group()
 
         #Wave Stuff
         self.enemy_spawn_points = []
@@ -135,6 +137,10 @@ class Game:
         self.wave_number = 0
         self.next_wave_timer = None
         self.no_enemy_spawn_zone = pg.Rect(0, 0, WIDTH/2.5, HEIGHT)
+
+        #Boss Stuff
+        self.boss_spawned = False
+        self.boss_defeated = False
 
         if level_name == 'level1.txt':
             self.wall = Wall(self,6,7)
@@ -229,6 +235,7 @@ class Game:
         self.all_sprites.update()
         self.all_smoke_effects.update()
         self.all_projectiles.update()
+        self.all_boss_projectiles.update()
         if self.next_level is not None:
             next_level = self.next_level
             self.next_level = None
@@ -257,6 +264,19 @@ class Game:
                         return
 
     def update_enemy_waves(self):
+        if self.boss_spawned:
+            return
+
+        if (self.wave_number >= 1 and not self.boss_spawned):
+            #Kills all enemies on the Boss Wave so it's only the Boss
+            for enemy in list(self.all_enemys):
+                enemy.kill()
+            #Where the Boss stops during the intro
+            Boss(self, WIDTH - BOSS_TARGET_OFFSET, HEIGHT // 2)
+            self.boss_spawned = True
+            self.next_wave_timer = None
+            return
+
         if self.enemy_spawn_count == 0 or self.all_enemys:
             self.next_wave_timer = None
             return
@@ -277,6 +297,9 @@ class Game:
             self.next_wave_timer = None
 
     def spawn_enemies(self, enemy_count):
+        if self.boss_spawned:
+            return 0
+
         enemy_width = 128
         enemy_height = 88
         #estimates how many enemies can fit in a column based on the height of the screen and the height of the enemy. This is used to determine how many columns of enemies can be spawned.
@@ -345,13 +368,32 @@ class Game:
             pg.draw.rect(self.screen, Red, (bar_x, bar_y, health_width, bar_height))
         pg.draw.rect(self.screen, White, bar_rect, 3)
 
+    def draw_boss_health_bar(self):
+        if not self.all_bosses:
+            return
+
+        boss = self.all_bosses.sprites()[0]
+        bar_width = 420
+        bar_height = 18
+        bar_x = (WIDTH - bar_width) // 2
+        bar_y = HEIGHT - 40
+        bar_rect = pg.Rect(bar_x, bar_y, bar_width, bar_height)
+        health_ratio = max(0, boss.health) / boss.max_health
+        health_width = round(bar_width * health_ratio)
+
+        pg.draw.rect(self.screen, Black, bar_rect)
+        if health_width > 0:
+            pg.draw.rect(self.screen, Pumpkin_Orange, (bar_x, bar_y, health_width, bar_height))
+        pg.draw.rect(self.screen, White, bar_rect, 3)
+        self.draw_text("BOSS", 20, White, WIDTH // 2, bar_y - 24)
+
     def draw(self):
         #Draw scrolling background
         background_offset = round(self.background_x)
         #Makes the background scroll by drawing it twice and offsetting it by the width of the background. This way, when the first background is off the screen, the second one is already there to take its place.
         self.screen.blit(self.background, (-background_offset, 0))
         self.screen.blit(self.background,(self.background.get_width() - background_offset, 0))
-        #Draw scrolling clouds
+        #Draw scrolling cloudse
         #Copied from the background scrolling code and changed to work with clouds.
         cloud_offset = round(self.cloud_x)
         self.screen.blit(self.clouds, (-cloud_offset, 0))
@@ -360,6 +402,7 @@ class Game:
         self.all_tiles.draw(self.screen)
         # Made the walls invissible by not drawing them. This way, the player can see the background and clouds behind the walls.
         self.all_projectiles.draw(self.screen) # Draws first so player can cover it
+        self.all_boss_projectiles.draw(self.screen)
         self.all_smoke_effects.draw(self.screen)
         self.all_sprites.draw(self.screen)
         # pg.draw.rect(self.screen, Red, self.no_enemy_spawn_zone, 0)
@@ -367,6 +410,7 @@ class Game:
         self.draw_text("Frames Per Second (FPS): " + str(floor(1/self.dt) ), 24, White, WIDTH/2, HEIGHT/32)
         # self.draw_text(f"Coins: {self.player.coins}", 24, Yellow, WIDTH/2, WIDTH/10)
         self.draw_health_bar()
+        self.draw_boss_health_bar()
         # self.draw_text(f"Highscore: {self.highscore}", 24, Red, WIDTH/6, WIDTH/32)
         if self.enemy_spawn_count > 0:
             self.draw_text(f"Wave: {max(1, self.wave_number)}", 24, White, WIDTH * 5 / 6, HEIGHT / 32)
