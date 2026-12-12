@@ -81,6 +81,7 @@ class Game:
 
         #Sound Handling
         self.snd_dir = path.join(self.game_dir, 'sounds_coolski')
+        
         self.pickupcoin_snd = pg.mixer.Sound(path.join(self.snd_dir, "Coin_Collection.wav"))
         self.enemydeath_snd = pg.mixer.Sound(path.join(self.snd_dir, "enemy-explosion.wav"))
         self.enemydeath02_snd = pg.mixer.Sound(path.join(self.snd_dir, "FW-death-enemy.wav"))
@@ -130,6 +131,7 @@ class Game:
 
         #Wave Stuff
         self.enemy_spawn_points = []
+        self.enemy_spawn_count = 0
         self.wave_number = 0
         self.next_wave_timer = None
         self.no_enemy_spawn_zone = pg.Rect(0, 0, WIDTH/2.5, HEIGHT)
@@ -156,8 +158,8 @@ class Game:
                 elif tile == 'C':
                     Coin(self,col,row)
                 elif tile == 'M':
-                    #Stores the enemy spawn points in a list so that they can be used to spawn enemies in waves
-                    self.enemy_spawn_points.append((col, row))
+                    #Count's how many enemy spawn points there are
+                    self.enemy_spawn_count += 1
                 elif tile == 'I':
                     floor = FloorTile(self,col,row, Black)
                     floor.variant = 'ice'
@@ -220,7 +222,6 @@ class Game:
 
     def update(self):
         #Updates background positon
-        #
         self.background_x = (self.background_x + self.background_speed * self.dt) % self.background.get_width()
         #Updates clouds position
         self.cloud_x = (self.cloud_x + self.cloud_speed * self.dt) % self.clouds.get_width()
@@ -235,7 +236,7 @@ class Game:
             return
 
         self.update_enemy_waves()
-
+    
     def start_screen(self):
         self.screen.fill(Bg_Color)
         self.draw_text(f"{TITLE}", 64, White, WIDTH / 2, HEIGHT / 4)
@@ -256,7 +257,7 @@ class Game:
                         return
 
     def update_enemy_waves(self):
-        if not self.enemy_spawn_points or self.all_enemys:
+        if self.enemy_spawn_count == 0 or self.all_enemys:
             self.next_wave_timer = None
             return
 
@@ -269,7 +270,7 @@ class Game:
             # Next wave checks what the next wave is :p
             next_wave_number = self.wave_number + 1
             # The number of enemies grows with each successfully started wave.
-            enemy_count = len(self.enemy_spawn_points) + next_wave_number - 1
+            enemy_count = self.enemy_spawn_count + next_wave_number - 1
             if self.spawn_enemies(enemy_count) > 0:
                 self.wave_number = next_wave_number
             #Clears da timer so it resets for the next wave
@@ -325,6 +326,25 @@ class Game:
         text_rect.midtop = (x,y)
         self.screen.blit(text_surface, text_rect)
 
+    #Health bar drawing function
+    def draw_health_bar(self):
+        bar_width = 220
+        bar_height = 24
+        bar_x = WIDTH // 4 - bar_width
+        bar_y = HEIGHT // 32
+        bar_rect = pg.Rect(bar_x, bar_y, bar_width, bar_height)
+
+        max_health = getattr(self.player, "max_health", 10)
+        health = max(0, min(self.player.health, max_health))
+        health_ratio = health / max_health if max_health > 0 else 0
+        health_width = round(bar_width * health_ratio)
+
+        pg.draw.rect(self.screen, Black, bar_rect)
+        #Stops drawing the red bar when the width is less than zero so it doesn't look weird
+        if health_width > 0:
+            pg.draw.rect(self.screen, Red, (bar_x, bar_y, health_width, bar_height))
+        pg.draw.rect(self.screen, White, bar_rect, 3)
+
     def draw(self):
         #Draw scrolling background
         background_offset = round(self.background_x)
@@ -346,9 +366,9 @@ class Game:
         # if level_name == "level1.txt":
         self.draw_text("Frames Per Second (FPS): " + str(floor(1/self.dt) ), 24, White, WIDTH/2, HEIGHT/32)
         # self.draw_text(f"Coins: {self.player.coins}", 24, Yellow, WIDTH/2, WIDTH/10)
-        self.draw_text(f"Health: {self.player.health}", 24, Green, WIDTH/2, HEIGHT/12)
-        self.draw_text(f"Highscore: {self.highscore}", 24, Red, WIDTH/6, WIDTH/32)
-        if self.enemy_spawn_points:
+        self.draw_health_bar()
+        # self.draw_text(f"Highscore: {self.highscore}", 24, Red, WIDTH/6, WIDTH/32)
+        if self.enemy_spawn_count > 0:
             self.draw_text(f"Wave: {max(1, self.wave_number)}", 24, White, WIDTH * 5 / 6, HEIGHT / 32)
 
         pg.display.flip()

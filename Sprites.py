@@ -68,7 +68,8 @@ class Player(Sprite):
         self.moving = False
         # self.cofric = -0.1
         self.coins = 0
-        self.health = 10
+        self.max_health = 10
+        self.health = self.max_health
         self.Iframe_cooldown = 1.0
         self.Iframes = 0.0
         # Projectile stuff
@@ -278,8 +279,8 @@ class Player(Sprite):
                            'level3.txt': 'level1.txt'}
             self.game.next_level = level_links.get(self.game.current_level)
 
-# Smoke Effect class
-# 
+#Smoke Effect class
+#Mostly copied from the ExplosionEffect class
 class SmokeEffect(Sprite):
     def __init__(self, game, x, y, direction, player_velocity):
         self.groups = game.all_smoke_effects
