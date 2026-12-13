@@ -21,7 +21,7 @@ Freedom: You can move freely around the battlefield and collect power-ups to get
 
 """
 To Do List (cuz i'm bored and forget stuff):
-1. Create a boss enemy that is bigger and stronger than the regular enemies. It should have more health and deal more damage. It should also have a unique attack pattern that the player has to learn in order to defeat it.
+1. (Completed) Create a boss enemy that is bigger and stronger than the regular enemies. It should have more health and deal more damage. It should also have a unique attack pattern that the player has to learn in order to defeat it.
 2. Create a results screen that shows the player's score, enemies defeated, remaining health, and overall performance. It should also have a button to restart the game or go back to the main menu.
 3. Add more enemy variety with different attack patterns and behaviors.
 4.Add character voicelines & dialogues
@@ -84,7 +84,7 @@ class Game:
         
         self.pickupcoin_snd = pg.mixer.Sound(path.join(self.snd_dir, "Coin_Collection.wav"))
         self.enemydeath_snd = pg.mixer.Sound(path.join(self.snd_dir, "enemy-explosion.wav"))
-        self.enemydeath02_snd = pg.mixer.Sound(path.join(self.snd_dir, "FW-death-enemy.wav"))
+        self.playerdeath_snd = pg.mixer.Sound(path.join(self.snd_dir, "FW-death-player.wav"))
         self.enemydeath03_snd = pg.mixer.Sound(path.join(self.snd_dir, "Enemy-poof.wav"))
         self.projshot_snd = pg.mixer.Sound(path.join(self.snd_dir, "FW-Shot06.wav"))
         self.projshot02_snd = pg.mixer.Sound(path.join(self.snd_dir, "Fw-shot.wav"))
@@ -130,6 +130,8 @@ class Game:
         self.all_smoke_effects = pg.sprite.Group()
         self.all_bosses = pg.sprite.Group()
         self.all_boss_projectiles = pg.sprite.Group()
+        self.all_boss_bullets = pg.sprite.Group()
+        self.all_boss_missiles = pg.sprite.Group()
 
         #Wave Stuff
         self.enemy_spawn_points = []
@@ -194,7 +196,7 @@ class Game:
         pg.mixer.music.play(loops=-1)
 
     def run(self):
-        while self.running:
+        while self.running and self.player.health > 0:
             self.dt = self.clock.tick(FPS) / 1000
             self.events() # this gets player input
             self.update() # this updates the game
@@ -262,6 +264,24 @@ class Game:
                         return
                     if event.key == pg.K_e:
                         return
+
+    #Copied the start screen function
+    def death_screen(self):
+        #Stops the music + Plays player death sfx
+        pg.mixer.music.stop()
+        self.playerdeath_snd.play()
+        
+        self.screen.fill(Black)
+        self.draw_text("Mission failed", 64, Red, WIDTH / 2, HEIGHT / 2)
+        pg.display.flip()
+
+        #Shows for three seconds then ends the game
+        end_time = pg.time.get_ticks() + 3000
+        while self.running and pg.time.get_ticks() < end_time:
+            self.clock.tick(FPS)
+            self.events()
+
+        self.running = False
 
     def update_enemy_waves(self):
         if self.boss_spawned:
@@ -402,9 +422,10 @@ class Game:
         self.all_tiles.draw(self.screen)
         # Made the walls invissible by not drawing them. This way, the player can see the background and clouds behind the walls.
         self.all_projectiles.draw(self.screen) # Draws first so player can cover it
-        self.all_boss_projectiles.draw(self.screen)
+        self.all_boss_bullets.draw(self.screen)
         self.all_smoke_effects.draw(self.screen)
         self.all_sprites.draw(self.screen)
+        self.all_boss_missiles.draw(self.screen)
         # pg.draw.rect(self.screen, Red, self.no_enemy_spawn_zone, 0)
         # if level_name == "level1.txt":
         self.draw_text("Frames Per Second (FPS): " + str(floor(1/self.dt) ), 24, White, WIDTH/2, HEIGHT/32)
@@ -427,5 +448,8 @@ while g.running:
     while g.playing and g.running:
         g.new()
         g.run()
+        
+        if g.player.health <= 0:
+            g.death_screen()
 
 pg.quit()

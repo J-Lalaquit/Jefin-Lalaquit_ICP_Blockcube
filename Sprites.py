@@ -477,6 +477,7 @@ class Boss(Enemy):
         #Boss attack
         self.attack_timer = 0.0
         self.radial_timer = BOSS_RADIAL_INITIAL_DELAY
+        self.missile_timer = BOSS_MISSILE_INITIAL_DELAY
         self.load_images()
         #Boss hitbox
         self.hit_rect = pg.Rect(0, 0,
@@ -542,6 +543,14 @@ class Boss(Enemy):
                            direction * BOSS_RADIAL_PROJECTILE_SPEED,
                            BOSS_RADIAL_PROJECTILE_DAMAGE)
 
+    #i learned salvo is a cooler way to say "multiple missle attacks."
+    def missile_salvo(self):
+        spawn_x = WIDTH - BOSS_MISSILE_WIDTH // 2
+
+        for lane_ratio in BOSS_MISSILE_LANE_RATIOS:
+            BossMissile(self.game, spawn_x, round(HEIGHT * lane_ratio), 
+                        vec(-BOSS_MISSILE_SPEED, 0), BOSS_MISSILE_DAMAGE)
+
     def update(self):
         self.animate()
         self.update_hit_flash()
@@ -555,6 +564,7 @@ class Boss(Enemy):
                 self.introducing = False
                 self.attack_timer = BOSS_AIMED_ATTACK_COOLDOWN
                 self.radial_timer = BOSS_RADIAL_INITIAL_DELAY
+                self.missile_timer = BOSS_MISSILE_INITIAL_DELAY
 
         self.rect.center = (round(self.pos.x), round(self.pos.y))
         self.hit_rect.center = self.rect.center
@@ -570,6 +580,11 @@ class Boss(Enemy):
             if self.radial_timer <= 0:
                 self.radial_burst()
                 self.radial_timer = BOSS_RADIAL_ATTACK_COOLDOWN
+
+            self.missile_timer -= self.game.dt
+            if self.missile_timer <= 0:
+                self.missile_salvo()
+                self.missile_timer = BOSS_MISSILE_ATTACK_COOLDOWN
 
         hits = pg.sprite.spritecollide(self, self.game.all_projectiles, True, pg.sprite.collide_mask)
         if hits:
@@ -733,7 +748,7 @@ class Projectile(Sprite):
 
 class BossProjectile(Sprite):
     def __init__(self, game, x, y, velocity, damage):
-        self.groups = game.all_boss_projectiles
+        self.groups = game.all_boss_projectiles, game.all_boss_bullets
         Sprite.__init__(self, self.groups)
         self.game = game
         center = BOSS_PROJECTILE_SIZE // 2
@@ -749,6 +764,62 @@ class BossProjectile(Sprite):
     def update(self):
         self.pos += self.velocity * self.game.dt
         self.rect.center = (round(self.pos.x), round(self.pos.y))
+        if (self.rect.right < 0
+                or self.rect.bottom < 0 or self.rect.top > HEIGHT):
+            self.kill()
+
+class BossMissile(Sprite):
+    def __init__(self, game, x, y, velocity, damage):
+        self.groups = game.all_boss_projectiles, game.all_boss_missiles
+        Sprite.__init__(self, self.groups)
+        self.game = game
+        self.pos = vec(x, y)
+        self.velocity = velocity
+        self.damage = damage
+        self.trail_timer = 0.0
+
+        #Drawn on a fixed design grid so scaling/rotating is easier
+        width = BOSS_MISSILE_WIDTH
+        height = BOSS_MISSILE_HEIGHT
+        design_width, design_height = 72, 28
+        missile_image = pg.Surface((design_width, design_height), pg.SRCALPHA)
+        center_y = design_height // 2
+
+        #Note: it took me so long to draw the missle correctly :(
+        # Outer orange exhaust flame at the back of the missile.
+        pg.draw.polygon(missile_image, Pumpkin_Orange, [(0, center_y), (17, 3), (12, center_y), (17, design_height - 3)])
+        # Yellow inner flame, layered over the orange exhaust.
+        pg.draw.polygon(missile_image, Yellow, [(2, center_y), (13, 8), (10, center_y), (13, design_height - 8)])
+
+        # Red tail section that connects the exhaust to the missile body.
+        pg.draw.polygon(missile_image, Red, [(15, 2), (25, 7), (22, center_y), (25, design_height - 7),  (15, design_height - 2)])
+        pg.draw.rect(missile_image, (45, 45, 55), (18, 7, design_width - 38, design_height - 14), border_radius=4)
+        pg.draw.rect(missile_image, (45, 45, 55), (18, 7, design_width - 38, design_height - 14), border_radius=4)
+
+        # Pointed red nose cone at the front of the missile.
+        pg.draw.polygon(missile_image, Red, [(design_width - 23, 3), (design_width - 2, center_y), (design_width - 23, design_height - 3)])
+
+        #rotates missle to match angle veloity
+        angle = self.velocity.as_polar()[1]
+        #scales missle
+        self.original_image = pg.transform.scale(missile_image, (width, height))
+        self.image = pg.transform.rotate(self.original_image, angle)
+        self.rect = self.image.get_rect(center=(round(x), round(y)))
+
+    def update(self):
+        self.pos += self.velocity * self.game.dt
+        self.rect.center = (round(self.pos.x), round(self.pos.y))
+
+        #Makes an orange trail particle behind the missle with a timer
+        self.trail_timer -= self.game.dt
+        if self.trail_timer <= 0:
+            direction = self.velocity.normalize()
+            trail_pos = self.pos - direction * (BOSS_MISSILE_WIDTH // 2)
+            Particle(self.game, trail_pos.x, trail_pos.y, Pumpkin_Orange)
+            #resets the timer
+            self.trail_timer = BOSS_MISSILE_TRAIL_INTERVAL
+
+        #Removes the missle once it leaves the screen
         if (self.rect.right < 0 or self.rect.left > WIDTH
                 or self.rect.bottom < 0 or self.rect.top > HEIGHT):
             self.kill()
