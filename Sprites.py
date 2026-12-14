@@ -60,7 +60,7 @@ class Player(Sprite):
         self.vel = vec(0,0)
         self.accel = (0,0)
         self.pos = vec(x,y) * TILESIZE
-        self.hit_rect = PLAYER_HIT_RECT
+        self.hit_rect = PLAYER_HIT_RECT.copy()
         self.current_frame = 0
         self.last_update = 0
         # The states of the player
@@ -124,7 +124,7 @@ class Player(Sprite):
         x = self.hit_rect.centerx + 75
         y = self.hit_rect.centery + 20
 
-        Projectile(self.game, x, y, TILESIZE/2, TILESIZE/6, 10, 0, self.proj_color, self.proj_damage, self.homing_shots)
+        Projectile(self.game, x, y, TILESIZE/2, TILESIZE/6, vec(10, 0), self.proj_color, self.proj_damage, self.homing_shots)
         ShootStarEffect(self.game, x, y, self.effect_color)
         if self.laser_mode:
             now = pg.time.get_ticks()
@@ -139,19 +139,14 @@ class Player(Sprite):
 
     #Does player anims
     def load_images(self):
-        self.idle_frames = [self.spritesheet.get_image(0, 0, 378, 260), 
-                            self.spritesheet.get_image(378, 0, 378, 260), 
-                            self.spritesheet.get_image(756, 0, 378, 260),
-                            self.spritesheet.get_image(1134, 0, 378, 260),
-                            self.spritesheet.get_image(0, 260, 378, 260),
-                            self.spritesheet.get_image(378, 260, 378, 260),
-                            self.spritesheet.get_image(756, 260, 378, 260),
-                            self.spritesheet.get_image(1134, 260, 378, 260),
-                            self.spritesheet.get_image(0, 520, 378, 260),
-                            self.spritesheet.get_image(378, 520, 378, 260),
-                            self.spritesheet.get_image(756, 520, 378, 260),
-                            self.spritesheet.get_image(1134, 520, 378, 260)]
-        self.idle_frames = [pg.transform.scale(frame, (189, 130)) for frame in self.idle_frames]
+        player_width = PLAYER_WIDTH
+        player_size = (player_width, round(player_width * 260/378))
+
+        self.idle_frames = [self.spritesheet.get_image(row * 378, col * 260, 378, 260)
+                            for col in range(6)
+                            for row in range(4)]
+        self.idle_frames = [pg.transform.scale(frame, player_size) for frame in self.idle_frames]
+
     def animate(self):
         now = pg.time.get_ticks()
         if not self.jumping and not self.moving:
@@ -181,11 +176,18 @@ class Player(Sprite):
         self.vel += self.accel
         self.animate()
         self.rect.center = self.pos
-        # self.pos += self.vel * self.game.dt
-        self.pos += self.vel + 0.5 * self.accel
+        self.hit_rect.center = self.pos
+        # Move and resolve one axis at a time so wall hits don't push the player sideways.
+        self.pos.x += self.vel.x + 0.5 * self.accel.x
+        self.hit_rect.centerx = self.pos.x
+        collide_with_walls(self, self.game.all_walls, 'x')
+        self.pos.y += self.vel.y + 0.5 * self.accel.y
+        self.hit_rect.centery = self.pos.y
+        collide_with_walls(self, self.game.all_walls, 'y')
+        self.rect.center = self.hit_rect.center
 
         # Collect Code
-        collect = pg.sprite.spritecollide(self, self.game.all_coins, True)
+        collect = pg.sprite.spritecollide(self, self.game.all_coins, True, collide_hit_rect)
         if collect:
             #updates player's coins and score
             self.coins += 1
@@ -200,10 +202,10 @@ class Player(Sprite):
                 collect[0].kill()
 
         # Powerup collecion code
-        powerups = pg.sprite.spritecollide(self, self.game.all_powerups, True)
+        powerups = pg.sprite.spritecollide(self, self.game.all_powerups, True, collide_hit_rect)
         # For each powerup collected, change the player's projectile color and damage based on the variant
         for powerup in powerups:
-            #Red powerup makes the projectile red and decreases the shot cooldown, while green powerup makes the projectile green and increases the damage to 2 and increases the shot cooldown
+            #Laser powerup makes the projectile red and decreases the shot cooldown
             if powerup.variant == 'Laser_Powerup':
                 self.proj_color = Red
                 self.laser_mode = True
@@ -212,6 +214,7 @@ class Player(Sprite):
                 self.homing_shots = False
                 self.particle_color = Red
                 self.effect_color = Red
+            #Strength powerup makes the projectile green and increases the damage to 2 and increases the shot cooldown
             elif powerup.variant == 'Strength_Powerup':
                 self.proj_color = Green
                 self.proj_damage = 2
@@ -220,6 +223,7 @@ class Player(Sprite):
                 self.homing_shots = False
                 self.particle_color = Green
                 self.effect_color = Green
+            #Homing Projectile makes the projectile orange and tracks towards the enemy.
             elif powerup.variant == 'Homing_Powerup':
                 self.proj_color = Orange
                 self.homing_shots = True
@@ -237,24 +241,17 @@ class Player(Sprite):
                 Particle(self.game, powerup.pos.x, powerup.pos.y, self.particle_color)
             powerup.kill()
 
-        self.hit_rect.centerx = self.pos.x
-        collide_with_walls(self, self.game.all_walls, 'x')
-        self.hit_rect.centery = self.pos.y
-        collide_with_walls(self, self.game.all_walls, 'y')
-        self.rect.center = self.hit_rect.center
-
         #Makes sure the Iframe timer doesnt go beow zero and decreases the Iframe timer by the delta time
         self.Iframes = max(0.0, self.Iframes - self.game.dt)
-        touching_enemy = any( 
-            self.hit_rect.colliderect(enemy.hit_rect) for enemy in self.game.all_enemys)
+        touching_enemy = any(self.hit_rect.colliderect(enemy.hit_rect) for enemy in self.game.all_enemys)
         touching_boss = any(self.hit_rect.colliderect(boss.hit_rect) for boss in self.game.all_bosses)
+
         if (touching_enemy or touching_boss) and self.Iframes <= 0 and self.health > 0:
             #Makes sure the player can't go below 0 health
             self.health = max(0, self.health - 1)
             self.Iframes = self.Iframe_cooldown
 
-        boss_projectile_hits = pg.sprite.spritecollide(
-            self, self.game.all_boss_projectiles, True, collide_hit_rect)
+        boss_projectile_hits = pg.sprite.spritecollide(self, self.game.all_boss_projectiles, True, collide_hit_rect)
         if boss_projectile_hits and self.Iframes <= 0 and self.health > 0:
             damage = sum(projectile.damage for projectile in boss_projectile_hits)
             self.health = max(0, self.health - damage)
@@ -362,18 +359,9 @@ class Enemy(Sprite):
         if spritesheet_path not in self.idle_frames_cache:
             self.spritesheet = SpriteSheet(spritesheet_path)
             frames = [
-                self.spritesheet.get_image(0, 0, 378, 260),
-                self.spritesheet.get_image(378, 0, 378, 260),
-                self.spritesheet.get_image(756, 0, 378, 260),
-                self.spritesheet.get_image(1134, 0, 378, 260),
-                self.spritesheet.get_image(0, 260, 378, 260),
-                self.spritesheet.get_image(378, 260, 378, 260),
-                self.spritesheet.get_image(756, 260, 378, 260),
-                self.spritesheet.get_image(1134, 260, 378, 260),
-                self.spritesheet.get_image(0, 520, 378, 260),
-                self.spritesheet.get_image(378, 520, 378, 260),
-                self.spritesheet.get_image(756, 520, 378, 260),
-                self.spritesheet.get_image(1134, 520, 378, 260),
+                self.spritesheet.get_image(row * 378, col * 260, 378, 260)
+                for col in range(3)
+                for row in range(4)
             ]
             
             self.idle_frames_cache[spritesheet_path] = [
@@ -418,12 +406,15 @@ class Enemy(Sprite):
             Direction = Direction.normalize()
         self.vel = Direction
 
+    def move(self):
+        self.follow(self.game.player)
+        self.pos += self.vel * self.speed * self.game.dt
+
     #Updates enemy pos, chasing, and collsion        
     def update(self):
         self.animate()
         self.update_hit_flash()
-        self.follow(self.game.player)
-        self.pos += self.vel * self.speed * self.game.dt
+        self.move()
         self.hit_rect.center = self.pos
         self.rect.center = self.pos
 
@@ -451,6 +442,91 @@ class Enemy(Sprite):
                 self.game.enemydeath03_snd.play()
                 self.explosion = ExplosionEffect(self.game, self.rect.centerx, self.rect.centery)
                 self.kill()
+
+class SolarSaucer(Enemy):
+    idle_frames_cache = {}
+
+    def __init__(self, game, x, y):
+        # Calls Enemy init so base enemy stats/setup exists before adding the saucer orbiting movement stuff
+        super().__init__(game, x, y)
+        # Orbit Stuff
+        self.orbit_radius = 60
+        self.orbit_angle = 0.0
+        self.orbit_center = vec(x - self.orbit_radius, y)
+        self.orbit_speed = 2.5
+        self.orbit_drift_speed = 50
+
+        self.shot_timer = 0.0
+        self.health = SOLAR_SAUCER_HEALTH
+
+        self.has_entered_screen = False
+        self.offscreen_timer = 0.0
+        self.offscreen_grace_period = 3.0
+
+    def load_images(self):
+        self.enemy_width = TILESIZE * 4
+        self.enemy_size = (self.enemy_width, round(self.enemy_width * 260 / 378))
+        spritesheet_path = path.join(self.game.img_dir, "Solar-Saucer-Spritesheet.png")
+
+        if spritesheet_path not in self.idle_frames_cache:
+            spritesheet = SpriteSheet(spritesheet_path)
+            frames = [
+                #Grabs 22 frames (4 per row for 5 rows, then 2 on the last row) and caches them
+                spritesheet.get_image(col * 378, row * 260, 378, 260)
+                for row in range(6)
+                for col in range(4 if row < 5 else 2)
+            ]
+            self.idle_frames_cache[spritesheet_path] = [
+                pg.transform.scale(frame, self.enemy_size) for frame in frames]
+
+        self.idle_frames = self.idle_frames_cache[spritesheet_path]
+        self.image = self.idle_frames[0]
+        self.rect = self.image.get_rect(center=self.pos)
+
+    def move(self):
+        self.orbit_angle = (self.orbit_angle + self.orbit_speed * self.game.dt) % (2 * pi)
+        self.orbit_center.x -= self.orbit_drift_speed * self.game.dt
+        self.pos = self.orbit_center + vec(
+            cos(self.orbit_angle) * self.orbit_radius,
+            sin(self.orbit_angle) * self.orbit_radius,
+        )
+
+    def update(self):
+        super().update()
+        #Stops early if enemy update already killed the saucer
+        if not self.alive():
+            return
+
+        #Despawns when it's off the screen
+        if self.rect.colliderect(pg.Rect(0, 0, WIDTH, HEIGHT)):
+            self.has_entered_screen = True
+            self.offscreen_timer = 0.0
+        elif self.has_entered_screen:
+            self.offscreen_timer += self.game.dt
+            if self.offscreen_timer >= self.offscreen_grace_period:
+                self.kill()
+                return
+
+        self.shot_timer += self.game.dt
+        if self.shot_timer >= SOLAR_SAUCER_SHOT_COOLDOWN:
+            self.shoot()
+            self.shot_timer = 0.0
+
+    def shoot(self):
+        #Laser spawn spots offsets from the saucer's rect
+        barrel_positions = (
+            (self.rect.left + 8, self.rect.top + 72),
+            (self.rect.left + 20, self.rect.top + 79),
+        )
+        player_position = vec(self.game.player.rect.center)
+
+        #Aims laser toward the player's center
+        for x, y in barrel_positions:
+            direction = player_position - vec(x, y)
+            if direction.length_squared() == 0:
+                direction = vec(-1, 0)
+            velocity = direction.normalize() * SOLAR_SAUCER_PROJECTILE_SPEED
+            SolarSaucerLaser(self.game, x, y, velocity, SOLAR_SAUCER_PROJECTILE_DAMAGE,)
 
 #Boss Class
 #Boss inherits from Enemy so it starts as an enemy type, then sets its own stats,
@@ -493,20 +569,9 @@ class Boss(Enemy):
         spritesheet = SpriteSheet(spritesheet_path)
 
         frames = [
-            spritesheet.get_image(0, 0, 756, 520),
-            spritesheet.get_image(756, 0, 756, 520),
-            spritesheet.get_image(1512, 0, 756, 520),
-            spritesheet.get_image(2268, 0, 756, 520),
-            #
-            spritesheet.get_image(0, 520, 756, 520),
-            spritesheet.get_image(756, 520, 756, 520),
-            spritesheet.get_image(1512, 520, 756, 520),
-            spritesheet.get_image(2268, 520, 756, 520),
-            #
-            spritesheet.get_image(0, 1040, 756, 520),
-            spritesheet.get_image(756, 1040, 756, 520),
-            spritesheet.get_image(1512, 1040, 756, 520),
-            spritesheet.get_image(2268, 1040, 756, 520),
+            spritesheet.get_image(row*756, col*520, 756, 520)
+            for col in range(3)
+            for row in range(4)
         ]
         self.idle_frames = [pg.transform.scale(frame, boss_size) for frame in frames]
         self.idle_masks = []
@@ -693,7 +758,7 @@ class Wall(Sprite):
 
 #Projectile Class
 class Projectile(Sprite):
-    def __init__(self, game, x, y, W, H, speedx, speedy, color, damage, homing=False):
+    def __init__(self, game, x, y, W, H, velocity, color, damage, homing=False):
         self.groups = game.all_projectiles
         Sprite.__init__(self, self.groups)
         self.game = game
@@ -708,12 +773,12 @@ class Projectile(Sprite):
         pg.draw.ellipse(self.image, (255, 255, 255), self.core_glow)
 
         self.rect.center = (x, y)
-        self.speed_x = speedx
-        self.speed_y = speedy
         self.damage = damage
         self.homing = homing
         self.pos = vec(self.rect.center)
-        self.speed = vec(speedx, speedy).length()
+        self.initial_velocity = vec(velocity)
+        self.velocity = self.initial_velocity.copy()
+        self.speed = self.velocity.length()
         self.fired = False
 
     def update(self):
@@ -723,7 +788,7 @@ class Projectile(Sprite):
         I used the prompt: "Make a homing projectile in pygame that homes in on the nearest enemy. If there are no enemies, it should continue moving in its original direction." to get this code.
         """
         if self.homing:
-            velocity = vec(self.speed_x, self.speed_y)
+            self.velocity = self.initial_velocity.copy()
             enemies = (
                 self.game.all_enemys.sprites()
                 + self.game.all_bosses.sprites()
@@ -735,15 +800,36 @@ class Projectile(Sprite):
                 )
                 direction = vec(target.rect.center) - self.pos
                 if direction.length_squared() > 0:
-                    velocity = direction.normalize() * self.speed
+                    self.velocity = direction.normalize() * self.speed
 
-            self.pos += velocity
-            self.rect.center = (round(self.pos.x), round(self.pos.y))
-        else:
-            self.rect.x += self.speed_x
-            self.rect.y += self.speed_y
+        self.pos += self.velocity
+        self.rect.center = (round(self.pos.x), round(self.pos.y))
 
         if self.rect.y < 0 or self.rect.y > HEIGHT or self.rect.x < 0 or self.rect.x > WIDTH:
+            self.kill()
+
+class SolarSaucerLaser(Sprite):
+    def __init__(self, game, x, y, velocity, damage):
+        self.groups = game.all_boss_projectiles, game.all_boss_bullets
+        Sprite.__init__(self, self.groups)
+        self.game = game
+        self.pos = vec(x, y)
+        self.velocity = velocity
+        self.damage = damage
+
+        beam = pg.Surface((28, 8), pg.SRCALPHA)
+        pg.draw.ellipse(beam, Orange, beam.get_rect())
+        pg.draw.ellipse(beam, Yellow, beam.get_rect().inflate(-8, -4))
+        pg.draw.ellipse(beam, White, beam.get_rect().inflate(-18, -6))
+        angle = -self.velocity.as_polar()[1]
+        self.image = pg.transform.rotate(beam, angle)
+        self.rect = self.image.get_rect(center=(round(x), round(y)))
+
+    def update(self):
+        self.pos += self.velocity * self.game.dt
+        self.rect.center = (round(self.pos.x), round(self.pos.y))
+        if (self.rect.right < 0 or self.rect.left > WIDTH
+                or self.rect.bottom < 0 or self.rect.top > HEIGHT):
             self.kill()
 
 class BossProjectile(Sprite):

@@ -287,7 +287,7 @@ class Game:
         if self.boss_spawned:
             return
 
-        if (self.wave_number >= 1 and not self.boss_spawned):
+        if (self.wave_number >= 5 and not self.boss_spawned):
             #Kills all enemies on the Boss Wave so it's only the Boss
             for enemy in list(self.all_enemys):
                 enemy.kill()
@@ -347,7 +347,8 @@ class Game:
             if any(spawn_rect.colliderect(rect) for rect in occupied_rects):
                 continue
 
-            Enemy(self, x, y)
+            enemy_type = SolarSaucer if randint(1, 3) == 1 else Enemy
+            enemy_type(self, x, y)
             occupied_rects.append(spawn_rect)
             spawned += 1
             if spawned == enemy_count:
