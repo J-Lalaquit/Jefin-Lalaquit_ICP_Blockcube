@@ -23,8 +23,8 @@ Freedom: You can move freely around the battlefield and collect power-ups to get
 To Do List (cuz i'm bored and forget stuff):
 1. (Completed) Create a boss enemy that is bigger and stronger than the regular enemies. It should have more health and deal more damage. It should also have a unique attack pattern that the player has to learn in order to defeat it.
 2. Create a results screen that shows the player's score, enemies defeated, remaining health, and overall performance. It should also have a button to restart the game or go back to the main menu.
-3. Add more enemy variety with different attack patterns and behaviors.
-4.Add character voicelines & dialogues
+3. (Somewhat Complete) Add more enemy variety with different attack patterns and behaviors.
+4. (Somewhat Complete) Add character voicelines & dialogues
 
 """
 
@@ -42,6 +42,12 @@ class Game:
     def __init__(self):
         pg.init()
         pg.mixer.init()
+        #Music channels & stuff
+        pg.mixer.set_num_channels(16)
+        pg.mixer.set_reserved(1)
+        self.voice_channel = pg.mixer.Channel(0)
+        self.voice_channel.set_volume(1)
+
         #whether fullscreen is enabled or not. in this case, it's on (True) but if it's off it would be False.
         self.fullscreen = True
         #Changes to fullscreen mode
@@ -53,6 +59,23 @@ class Game:
         self.playing = True
         self.score = 0
         self.highscore = 0
+
+        #Music stuff
+        self.music_volume = 0.5
+        self.dialogue_music_factor = 0.2
+        self.music_fade_speed = 1.5
+
+        #Dialogue Box Stuff
+        self.dialogue_box_height = 200
+        self.dialogue_box_y = HEIGHT # Starts offscreen below the bottom edge
+        self.dialogue_box_speed = 900 
+        self.dialogue_active = False
+        self.dialogue_elapsed = 0.0
+        self.dialogue_duration = 0.0
+        self.dialogue_text = ""
+        self.dialogue_profile = None
+        self.dialogue_queue = []
+        
         #Next Level set to None so that it doesn't load a level when the game starts (I can switch it to level2.txt if I want to test the next level feature)
         self.next_level = "Test_level.txt"
 
@@ -78,8 +101,17 @@ class Game:
         self.cloud_x = 0.0
         self.cloud_speed = 120
 
+        # Dialogue profile portraits are four 256x256 cells across.
+        dialogue_sheet = SpriteSheet(path.join(self.img_dir, "Dialgoue-Profiles-Spritesheet.png"))
+        #Slices all three portraits and smooth scales them to 160x160
+        self.dialogue_profiles = [
+            pg.transform.smoothscale(dialogue_sheet.get_image(index * 256, 0, 256, 256), (160, 160))
+            for index in range(3)
+        ]
 
-        #Sound Handling
+        self.dialogue_font = pg.font.Font(pg.font.match_font('Lemon Milk Bold'), 30)
+
+        #Sound/sfx Handling
         self.snd_dir = path.join(self.game_dir, 'sounds_coolski')
         
         self.pickupcoin_snd = pg.mixer.Sound(path.join(self.snd_dir, "Coin_Collection.wav"))
@@ -89,8 +121,25 @@ class Game:
         self.projshot_snd = pg.mixer.Sound(path.join(self.snd_dir, "FW-Shot06.wav"))
         self.projshot02_snd = pg.mixer.Sound(path.join(self.snd_dir, "Fw-shot.wav"))
         self.laser_shoot_snd = pg.mixer.Sound(path.join(self.snd_dir, "Fire-Laser.wav"))
-        self.laser_shoot_snd.set_volume(0.5) # Turned down the volum of tehe laser by 50% because it was too loud
         self.collectpowerup_snd = pg.mixer.Sound(path.join(self.snd_dir, "FW-Powerup55.wav"))
+
+        #Projectile Volume Stff
+        self.laser_shoot_snd.set_volume(self.music_volume*.15)
+        self.projshot02_snd.set_volume(self.music_volume*.6)
+
+        #Voicelines Handling
+        self.voiceline_dir = path.join(self.snd_dir, "Voicelines")
+
+        self.blockdozer_battleintro = pg.mixer.Sound(
+            path.join(self.voiceline_dir, "Blockdozer", "BD-Voicelines-04.wav" ))
+        self.blockdozer_death = pg.mixer.Sound(
+            path.join(self.voiceline_dir, "Blockdozer", "BD-Voicelines-Death-V2.wav" ))
+        self.BD_death_cont = pg.mixer.Sound(path.join(self.voiceline_dir, 
+                                                      "Blockdozer", "BD-Voicelines-06.wav"))
+
+        #Voiceline Volume
+        self.blockdozer_death.set_volume(1)
+        self.blockdozer_battleintro.set_volume(1)
 
     #Checks if the file exists and if it doesn't it makes one
         try:
@@ -192,7 +241,7 @@ class Game:
 
         # Main Music Theme of the game
         pg.mixer.music.load(path.join(self.snd_dir, "FW-Fearless-Fighter.wav"))
-        pg.mixer.music.set_volume(2)
+        pg.mixer.music.set_volume(self.music_volume)
         pg.mixer.music.play(loops=-1)
 
     def run(self):
@@ -244,7 +293,68 @@ class Game:
             self.load_level(next_level)
             return
 
+        self.update_dialogue()
         self.update_enemy_waves()
+
+    def show_dialogue(self, text, profile_index, voice=None):
+        if self.dialogue_active:
+            self.dialogue_queue.append((text, profile_index, voice))
+            return
+        self.start_dialogue(text, profile_index, voice)
+
+    def start_dialogue(self, text, profile_index, voice=None):
+        self.dialogue_text = text
+        self.dialogue_profile = self.dialogue_profiles[profile_index]
+        self.dialogue_elapsed = 0.0
+        #Uses voice length + small buffer audio. Otherwise, it defaults to 4s
+        self.dialogue_duration = voice.get_length() + 0.75 if voice else 4.0
+        self.dialogue_active = True
+        if voice:
+            self.voice_channel.play(voice)
+
+    def update_dialogue(self):
+        #Counts dialogue time and hides when finished
+        if self.dialogue_active:
+            self.dialogue_elapsed += self.dt
+            if self.dialogue_elapsed >= self.dialogue_duration:
+                self.dialogue_active = False
+                if self.dialogue_queue:
+                    self.start_dialogue(*self.dialogue_queue.pop(0))
+
+        #Starts at full music volume, then fades it when dialogue is playing
+        target_music_volume = self.music_volume
+        if self.dialogue_active:
+            target_music_volume *= self.dialogue_music_factor
+
+        current_music_volume = pg.mixer.music.get_volume()
+        volume_step = self.music_fade_speed * self.dt
+
+        #Slowly ramps up or fades down the Main theme music of the game 
+        if current_music_volume < target_music_volume:
+            current_music_volume = min(current_music_volume + volume_step, target_music_volume)
+        else:
+            current_music_volume = max(current_music_volume - volume_step, target_music_volume)
+        pg.mixer.music.set_volume(current_music_volume)
+
+        if self.music_volume > 0:
+            target_sfx_volume = current_music_volume / self.music_volume
+        else:
+            target_sfx_volume = 1.0 if not self.dialogue_active else self.dialogue_music_factor
+
+        for channel_id in range(1, pg.mixer.get_num_channels()):
+            channel = pg.mixer.Channel(channel_id)
+            channel.set_volume(target_sfx_volume)
+
+        #Slides up into a visible position, or back below when hidden
+        target_y = (HEIGHT - self.dialogue_box_height - 24
+                    if self.dialogue_active else HEIGHT)
+        
+        distance = target_y - self.dialogue_box_y
+        step = self.dialogue_box_speed * self.dt
+        if abs(distance) <= step:
+            self.dialogue_box_y = target_y
+        else:
+            self.dialogue_box_y += step if distance > 0 else -step
     
     def start_screen(self):
         self.screen.fill(Bg_Color)
@@ -267,8 +377,13 @@ class Game:
 
     #Copied the start screen function
     def death_screen(self):
-        #Stops the music + Plays player death sfx
+        #Stops the music/sfx + Plays player death sfx
         pg.mixer.music.stop()
+        for channel_id in range(pg.mixer.get_num_channels()):
+            pg.mixer.Channel(channel_id).stop(
+
+            )
+
         self.playerdeath_snd.play()
         
         self.screen.fill(Black)
@@ -397,7 +512,7 @@ class Game:
         bar_width = 420
         bar_height = 18
         bar_x = (WIDTH - bar_width) // 2
-        bar_y = HEIGHT - 40
+        bar_y = min(HEIGHT - 40, round(self.dialogue_box_y) - 36)
         bar_rect = pg.Rect(bar_x, bar_y, bar_width, bar_height)
         health_ratio = max(0, boss.health) / boss.max_health
         health_width = round(bar_width * health_ratio)
@@ -437,7 +552,30 @@ class Game:
         if self.enemy_spawn_count > 0:
             self.draw_text(f"Wave: {max(1, self.wave_number)}", 24, White, WIDTH * 5 / 6, HEIGHT / 32)
 
+        self.draw_dialogue()
         pg.display.flip()
+
+    def draw_dialogue(self):
+        if self.dialogue_box_y >= HEIGHT:
+            return
+
+        #Main dialogue panel with a black fill and white border so it looks cool
+        panel_x = 28
+        panel_y = round(self.dialogue_box_y)
+        panel_width = WIDTH - panel_x * 2
+        panel_rect = pg.Rect(panel_x, panel_y, panel_width, self.dialogue_box_height)
+        pg.draw.rect(self.screen, Black, panel_rect)
+        pg.draw.rect(self.screen, White, panel_rect, 4)
+
+        #portrait frame and speaker image
+        portrait_rect = pg.Rect(panel_x + 18, panel_y + 20, 160, 160)
+        pg.draw.rect(self.screen, White, portrait_rect.inflate(8, 8), 3)
+        if self.dialogue_profile is not None:
+            self.screen.blit(self.dialogue_profile, portrait_rect)
+
+        #Renders and positions the dialogue text beside the portrait
+        text_surface = self.dialogue_font.render(self.dialogue_text, True, White)
+        self.screen.blit(text_surface, (panel_x + 210, panel_y + 32))
 
 if __name__ == "__main__":
     g = Game()

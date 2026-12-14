@@ -133,7 +133,6 @@ class Player(Sprite):
                 self.last_laser_sound = now
         else:
             self.game.projshot02_snd.play()
-
     def jump(self):
         pass
 
@@ -561,6 +560,8 @@ class Boss(Enemy):
             round(self.rect.height * BOSS_HIT_RECT_HEIGHT_RATIO))
         self.hit_rect.center = self.pos
         print("boss instance created")
+        self.game.show_dialogue("Fools! Turn back now and I'll spare your lives!", 
+                                1, self.game.blockdozer_battleintro)
 
     def load_images(self):
         boss_width = BOSS_WIDTH
@@ -658,6 +659,11 @@ class Boss(Enemy):
             if self.health <= 0:
                 self.health = 0
                 self.game.boss_defeated = True
+                #Death dialogue :(
+                self.game.show_dialogue("IMPOSSIBLE! You haven't seen the last of me!", 1, self.game.blockdozer_death)
+                self.game.show_dialogue("Well, actually, yes. This is the last you'll see of me.", 1, self.game.BD_death_cont)
+                
+                # self.game.show_dialogue("IMPOSSIBLE! You haven't seen the last of me!", 1, self.game)
                 self.game.enemydeath_snd.play()
                 # TODO: Switch to the dedicated boss explosion sound when its file is added.
                 BossDeathEffect(self.game, self.image, self.rect.center)
