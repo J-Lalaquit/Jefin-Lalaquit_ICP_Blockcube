@@ -24,7 +24,7 @@ To Do List (cuz i'm bored and forget stuff):
 1. (Completed) Create a boss enemy that is bigger and stronger than the regular enemies. It should have more health and deal more damage. It should also have a unique attack pattern that the player has to learn in order to defeat it.
 2. Create a results screen that shows the player's score, enemies defeated, remaining health, and overall performance. It should also have a button to restart the game or go back to the main menu.
 3. (Somewhat Complete) Add more enemy variety with different attack patterns and behaviors.
-4. (Somewhat Complete) Add character voicelines & dialogues
+4. (Almost Complete) Add character voicelines & dialogues
 
 """
 
@@ -59,6 +59,10 @@ class Game:
         self.playing = True
         self.score = 0
         self.highscore = 0
+
+        #Game controls text stuff
+        self.controls_duration = 5.0
+        self.controls_elapsed = 0.0
 
         #Music stuff
         self.music_volume = 0.5
@@ -130,16 +134,30 @@ class Game:
         #Voicelines Handling
         self.voiceline_dir = path.join(self.snd_dir, "Voicelines")
 
-        self.blockdozer_battleintro = pg.mixer.Sound(
-            path.join(self.voiceline_dir, "Blockdozer", "BD-Voicelines-04.wav" ))
-        self.blockdozer_death = pg.mixer.Sound(
-            path.join(self.voiceline_dir, "Blockdozer", "BD-Voicelines-Death-V2.wav" ))
-        self.BD_death_cont = pg.mixer.Sound(path.join(self.voiceline_dir, 
-                                                      "Blockdozer", "BD-Voicelines-06.wav"))
+        self.voicelines = {
+            #Blockdozer's Voicelines
+            "blockdozer_intro": pg.mixer.Sound(path.join(self.voiceline_dir, "Blockdozer", "BD-Voicelines-01.wav" )),
+            "blockdozer_intro-2": pg.mixer.Sound(path.join(self.voiceline_dir, "Blockdozer", "BD-Voicelines-02.wav" )),
+            "blockdozer_intro-3": pg.mixer.Sound(path.join(self.voiceline_dir, "Blockdozer", "BD-Voicelines-03.wav" )),
 
-        #Voiceline Volume
-        self.blockdozer_death.set_volume(1)
-        self.blockdozer_battleintro.set_volume(1)
+            "blockdozer_battleintro": pg.mixer.Sound(path.join(self.voiceline_dir, "Blockdozer", "BD-Voicelines-04.wav" )),
+            "blockdozer_battleintro_cont": pg.mixer.Sound(path.join(self.voiceline_dir, "Blockdozer", "BD-Voicelines-05.wav" )),
+            "blockdozer_death": pg.mixer.Sound(path.join(self.voiceline_dir, "Blockdozer", "BD-Voicelines-Death-V2.wav" )),
+            "BD_death_cont": pg.mixer.Sound(path.join(self.voiceline_dir, "Blockdozer", "BD-Voicelines-06.wav")),
+            #Blocky's Voicelines
+            "blocky_intro": pg.mixer.Sound(path.join(self.voiceline_dir, "Blocky", "B-Voicelines-01.wav")),
+            "blockdozer!": pg.mixer.Sound(path.join(self.voiceline_dir, "Blocky", "B-Voicelines-02.wav")),
+            "blockdozer!-2": pg.mixer.Sound(path.join(self.voiceline_dir, "Blocky", "B-Voicelines-03.wav")),
+            "blockdozer!-3": pg.mixer.Sound(path.join(self.voiceline_dir, "Blocky", "B-Voicelines-04.wav")),
+            "blockdozer!-4": pg.mixer.Sound(path.join(self.voiceline_dir, "Blocky", "B-Voicelines-05.wav")),
+            #Jefin's (AKA Me) Voicelines
+            "J_line_01": pg.mixer.Sound(path.join(self.voiceline_dir, "Jefin", "J-Voiceline-01.wav")),
+            "J_line_02": pg.mixer.Sound(path.join(self.voiceline_dir, "Jefin", "J-Voiceline-02.wav")),
+            "J_line_03": pg.mixer.Sound(path.join(self.voiceline_dir, "Jefin", "J-Voiceline-03.wav")),
+            "J_line_04": pg.mixer.Sound(path.join(self.voiceline_dir, "Jefin", "J-Voiceline-04.wav"))
+        }
+        
+        self.voice_channel.set_volume(1)
 
     #Checks if the file exists and if it doesn't it makes one
         try:
@@ -236,6 +254,7 @@ class Game:
     def new(self):
         self.load_data()
         self.player = None
+        self.controls_elapsed = 0.0
         #Loads level 1 (I can change this to The Sea ot Level 3 if I want)
         self.load_level("level1.txt")
 
@@ -243,6 +262,14 @@ class Game:
         pg.mixer.music.load(path.join(self.snd_dir, "FW-Fearless-Fighter.wav"))
         pg.mixer.music.set_volume(self.music_volume)
         pg.mixer.music.play(loops=-1)
+
+        #My Voicelines!!!1!!11!1!!!!
+        self.show_dialogue("Whats this, a space shooter?", 0, self.voicelines["J_line_01"])
+        self.show_dialogue("Wait... is that my voice?!", 0, self.voicelines["J_line_02"])
+        self.show_dialogue("Voice acting ?! NOOOOO! WHY DID I EVEN ADD THIS TO MY GAME?!", 0, self.voicelines["J_line_03"])
+        self.show_dialogue("Somebody shut this game down NOW!", 0, self.voicelines["J_line_04"])
+
+        self.show_dialogue("Alright! Let's kick this party into high gear!", 2, self.voicelines["blocky_intro"])
 
     def run(self):
         while self.running and self.player.health > 0:
@@ -278,6 +305,8 @@ class Game:
     # this block of code handles changes based on input
 
     def update(self):
+        self.controls_elapsed = min(self.controls_elapsed + self.dt, self.controls_duration)
+
         #Updates background positon
         self.background_x = (self.background_x + self.background_speed * self.dt) % self.background.get_width()
         #Updates clouds position
@@ -399,9 +428,14 @@ class Game:
         self.running = False
 
     def update_enemy_waves(self):
+        if self.wave_number == 0 and (self.dialogue_active or self.dialogue_queue):
+            self.next_wave_timer = None
+            return
+
         if self.boss_spawned:
             return
 
+        #Boss Wave
         if (self.wave_number >= 5 and not self.boss_spawned):
             #Kills all enemies on the Boss Wave so it's only the Boss
             for enemy in list(self.all_enemys):
@@ -428,6 +462,25 @@ class Game:
             enemy_count = self.enemy_spawn_count + next_wave_number - 1
             if self.spawn_enemies(enemy_count) > 0:
                 self.wave_number = next_wave_number
+
+                wave_dialogues = {
+                    2: [
+                        ("Fools! How dare you challenge me!", 1, "blockdozer_intro"),
+                        
+                        ("Blockdozer! I should have known it was you!", 2, "blockdozer!"),
+                        ("You're not even in the right game!", 2, "blockdozer!-2"),
+
+                        ("I wasn't fully appreciated in my last outing...", 1, "blockdozer_intro-2"),
+                        ("But now I'm back to show you my TRUE power!", 1, "blockdozer_intro-3"),
+
+                        ("Well, we're here to take back what's ours!", 2, "blockdozer!-3"),
+                        ("This will be your LAST cameo!", 2, "blockdozer!-4"),
+                    ],
+                }
+
+                for text, profile, voiceline in wave_dialogues.get(self.wave_number, []):
+                    self.show_dialogue(text, profile, self.voicelines[voiceline])
+
             #Clears da timer so it resets for the next wave
             self.next_wave_timer = None
 
@@ -475,14 +528,19 @@ class Game:
         return spawned
 
     # makes text on the screen anywhere using x and y
-    def draw_text(self, text, size, color, x, y):
+    def draw_text(self, text, size, color, x, y, alpha=None, centered=True):
         #changes font of the text
         font_name = pg.font.match_font('Lemon Milk Bold')
         # instantiate the Font class
         font = pg.font.Font(font_name, size)
         text_surface = font.render(text, True, color)
+        if alpha is not None:
+            text_surface.set_alpha(alpha)
         text_rect = text_surface.get_rect()
-        text_rect.midtop = (x,y)
+        if centered:
+            text_rect.midtop = (x,y)
+        else:
+            text_rect.topleft = (x,y)
         self.screen.blit(text_surface, text_rect)
 
     #Health bar drawing function
@@ -503,6 +561,10 @@ class Game:
         if health_width > 0:
             pg.draw.rect(self.screen, Red, (bar_x, bar_y, health_width, bar_height))
         pg.draw.rect(self.screen, White, bar_rect, 3)
+
+    def draw_controls(self):
+        for line, y in (("Move: WASD", 10), ("Shoot: Shift", 54)):
+            self.draw_text(line, 60, White, 20, y, alpha=128, centered=False)
 
     def draw_boss_health_bar(self):
         if not self.all_bosses:
@@ -544,9 +606,12 @@ class Game:
         self.all_boss_missiles.draw(self.screen)
         # pg.draw.rect(self.screen, Red, self.no_enemy_spawn_zone, 0)
         # if level_name == "level1.txt":
+        if self.controls_elapsed < self.controls_duration:
+            self.draw_controls()
+        else:
+            self.draw_health_bar()
         self.draw_text("Frames Per Second (FPS): " + str(floor(1/self.dt) ), 24, White, WIDTH/2, HEIGHT/32)
         # self.draw_text(f"Coins: {self.player.coins}", 24, Yellow, WIDTH/2, WIDTH/10)
-        self.draw_health_bar()
         self.draw_boss_health_bar()
         # self.draw_text(f"Highscore: {self.highscore}", 24, Red, WIDTH/6, WIDTH/32)
         if self.enemy_spawn_count > 0:
