@@ -440,6 +440,7 @@ class Enemy(Sprite):
                 self.health = 0
                 self.game.enemydeath03_snd.play()
                 self.explosion = ExplosionEffect(self.game, self.rect.centerx, self.rect.centery)
+                self.game.enemies_defeated += 1
                 self.kill()
 
 class SolarSaucer(Enemy):
@@ -659,6 +660,8 @@ class Boss(Enemy):
             if self.health <= 0:
                 self.health = 0
                 self.game.boss_defeated = True
+                self.game.boss_death_cutscene = True
+                self.game.enemies_defeated += 1
                 #Death dialogue :(
                 self.game.show_dialogue("IMPOSSIBLE! You haven't seen the last of me!", 1, self.game.voicelines["blockdozer_death"])
                 self.game.show_dialogue("Well, actually, yes. This is the last you'll see of me.", 1, self.game.voicelines["BD_death_cont"])
@@ -705,6 +708,9 @@ class BossDeathEffect(Sprite):
         if self.age >= BOSS_DEATH_DURATION:
             ExplosionEffect(self.game, self.rect.centerx, self.rect.centery, scale = 5)
             self.kill()
+            self.game.boss_death_cutscene = False
+            self.game.show_dialogue("Great Job!", 2, self.game.voicelines["Great_Job"])
+            self.game.show_dialogue("I see the processing core! Let's blow it up and get out of here!", 2, self.game.voicelines["Victory!"])
             return
 
         #Starts fading out in the last 0.75 seconds

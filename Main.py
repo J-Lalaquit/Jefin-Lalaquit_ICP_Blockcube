@@ -22,9 +22,11 @@ Freedom: You can move freely around the battlefield and collect power-ups to get
 """
 To Do List (cuz i'm bored and forget stuff):
 1. (Completed) Create a boss enemy that is bigger and stronger than the regular enemies. It should have more health and deal more damage. It should also have a unique attack pattern that the player has to learn in order to defeat it.
-2. Create a results screen that shows the player's score, enemies defeated, remaining health, and overall performance. It should also have a button to restart the game or go back to the main menu.
-3. (Somewhat Complete) Add more enemy variety with different attack patterns and behaviors.
-4. (Almost Complete) Add character voicelines & dialogues
+2. (Complete)Create a results screen that shows the player's score, enemies defeated, remaining health, and overall performance. It should also have a button to restart the game or go back to the main menu.
+3. (Complete) Add more enemy variety with different attack patterns and behaviors.
+4. (Complete) Add character voicelines & dialogues
+
+To do list done!
 
 """
 
@@ -59,6 +61,8 @@ class Game:
         self.playing = True
         self.score = 0
         self.highscore = 0
+        self.enemies_defeated = 0
+        self.enemies_spawned = 0
 
         #Game controls text stuff
         self.controls_duration = 5.0
@@ -150,6 +154,8 @@ class Game:
             "blockdozer!-2": pg.mixer.Sound(path.join(self.voiceline_dir, "Blocky", "B-Voicelines-03.wav")),
             "blockdozer!-3": pg.mixer.Sound(path.join(self.voiceline_dir, "Blocky", "B-Voicelines-04.wav")),
             "blockdozer!-4": pg.mixer.Sound(path.join(self.voiceline_dir, "Blocky", "B-Voicelines-05.wav")),
+            "Great_Job": pg.mixer.Sound(path.join(self.voiceline_dir, "Blocky", "B-Great-Job.wav")),
+            "Victory!": pg.mixer.Sound(path.join(self.voiceline_dir, "Blocky", "B-Voicelines-06.wav")),
             #Jefin's (AKA Me) Voicelines
             "J_line_01": pg.mixer.Sound(path.join(self.voiceline_dir, "Jefin", "J-Voiceline-01.wav")),
             "J_line_02": pg.mixer.Sound(path.join(self.voiceline_dir, "Jefin", "J-Voiceline-02.wav")),
@@ -210,6 +216,7 @@ class Game:
         #Boss Stuff
         self.boss_spawned = False
         self.boss_defeated = False
+        self.boss_death_cutscene = False
 
         if level_name == 'level1.txt':
             self.wall = Wall(self,6,7)
@@ -255,6 +262,8 @@ class Game:
         self.load_data()
         self.player = None
         self.controls_elapsed = 0.0
+        self.enemies_defeated = 0
+        self.enemies_spawned = 0
         #Loads level 1 (I can change this to The Sea ot Level 3 if I want)
         self.load_level("level1.txt")
 
@@ -272,7 +281,9 @@ class Game:
         self.show_dialogue("Alright! Let's kick this party into high gear!", 2, self.voicelines["blocky_intro"])
 
     def run(self):
-        while self.running and self.player.health > 0:
+        while (self.running and self.player.health > 0
+               and (not self.boss_defeated or self.boss_death_cutscene 
+                    or self.dialogue_active or self.dialogue_queue)):
             self.dt = self.clock.tick(FPS) / 1000
             self.events() # this gets player input
             self.update() # this updates the game
@@ -402,6 +413,7 @@ class Game:
                         self.running = False
                         return
                     if event.key == pg.K_e:
+                        self.playing = True
                         return
 
     #Copied the start screen function
@@ -427,6 +439,65 @@ class Game:
 
         self.running = False
 
+    def victory_screen(self):
+        pg.mixer.music.stop()
+        for channel_id in range(pg.mixer.get_num_channels()):
+            pg.mixer.Channel(channel_id).stop()
+
+        max_health = self.player.max_health
+        health_ratio = min(1.0, self.player.health / max_health) if max_health > 0 else 0
+        defeat_ratio = min(1.0, self.enemies_defeated / max(1, self.enemies_spawned))
+        performance = round((health_ratio * 0.5 + defeat_ratio * 0.5) * 100)
+        grade = next(
+            (letter for threshold, letter in ((90, "A"), (80, "B"), (70, "C"), (60, "D")) 
+             if performance >= threshold),
+            "F",)
+        
+        grade_color = {
+            "A": Green,
+            "B": Blue,
+            "C": Yellow,
+            "D": Orange,
+            "F": Red,
+        }[grade]
+
+        while self.running:
+            self.screen.fill(Black)
+            panel_rect = pg.Rect(WIDTH // 2 - 340, 70, 680, HEIGHT - 140)
+            pg.draw.rect(self.screen, (20, 20, 35), panel_rect)
+            pg.draw.rect(self.screen, White, panel_rect, 4)
+
+            self.draw_text("VICTORY!", 64, Yellow, WIDTH // 2, 105)
+            self.draw_text("Boss defeated!", 30, White, WIDTH // 2, 195)
+            self.draw_text(
+                f"Enemies defeated: {self.enemies_defeated}",
+                30, White, WIDTH // 2, 270,
+            )
+            self.draw_text(
+                f"Remaining health: {self.player.health} / {max_health}",
+                30, White, WIDTH // 2, 330,
+            )
+            self.draw_text(f"Performance: {performance}%", 26, White, WIDTH // 2, 405)
+            self.draw_text(f"Grade: {grade}", 64, grade_color, WIDTH // 2, 455)
+            self.draw_text("Esc to End the Game", 24, White, WIDTH // 2, 570)
+            pg.display.flip()
+
+            self.clock.tick(FPS)
+            for event in pg.event.get():
+                if event.type == pg.QUIT:
+                    self.running = False
+                    self.playing = False
+                    return
+                if event.type == pg.KEYDOWN:
+                    if event.key in (pg.K_m, pg.K_ESCAPE):
+                        self.playing = False
+                        self.running=False
+                        return
+                    if event.key == pg.K_F11:
+                        self.fullscreen = not self.fullscreen
+                        flags = pg.FULLSCREEN if self.fullscreen else 0
+                        self.screen = pg.display.set_mode((WIDTH, HEIGHT), flags)
+
     def update_enemy_waves(self):
         if self.wave_number == 0 and (self.dialogue_active or self.dialogue_queue):
             self.next_wave_timer = None
@@ -436,14 +507,18 @@ class Game:
             return
 
         #Boss Wave
-        if (self.wave_number >= 5 and not self.boss_spawned):
-            #Kills all enemies on the Boss Wave so it's only the Boss
-            for enemy in list(self.all_enemys):
-                enemy.kill()
-            #Where the Boss stops during the intro
-            Boss(self, WIDTH - BOSS_TARGET_OFFSET, HEIGHT // 2)
-            self.boss_spawned = True
-            self.next_wave_timer = None
+        if self.wave_number >= 2 and not self.boss_spawned and not self.all_enemys:
+            if self.next_wave_timer is None:
+                self.next_wave_timer = 3.0
+
+            self.next_wave_timer -= self.dt
+            if self.next_wave_timer <= 0:
+                #Where the Boss stops during the intro
+                self.wave_number = BOSS_WAVE    
+                Boss(self, WIDTH - BOSS_TARGET_OFFSET, HEIGHT // 2)
+                self.enemies_spawned += 1
+                self.boss_spawned = True
+                self.next_wave_timer = None
             return
 
         if self.enemy_spawn_count == 0 or self.all_enemys:
@@ -517,6 +592,7 @@ class Game:
 
             enemy_type = SolarSaucer if randint(1, 3) == 1 else Enemy
             enemy_type(self, x, y)
+            self.enemies_spawned += 1
             occupied_rects.append(spawn_rect)
             spawned += 1
             if spawned == enemy_count:
@@ -653,7 +729,9 @@ while g.running:
         g.new()
         g.run()
         
-        if g.player.health <= 0:
+        if g.running and g.player.health <= 0:
             g.death_screen()
+        elif g.running and g.boss_defeated:
+            g.victory_screen()
 
 pg.quit()
