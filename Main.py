@@ -608,6 +608,18 @@ class Game:
 
         spawned = 0
         for x, y in candidates:
+            enemy_roll = randint(1, 6)
+            if enemy_roll == 1:
+                enemy_type = Parahound
+                min_x = int(self.no_enemy_spawn_zone.right) + 1 + enemy_width // 2
+                max_x = WIDTH - enemy_width // 2
+                x = randint(min_x, max_x)
+                y = -enemy_height
+            elif enemy_roll <= 3:
+                enemy_type = SolarSaucer
+            else:
+                enemy_type = Enemy
+
             spawn_rect = pg.Rect(0, 0, enemy_width, enemy_height)
             spawn_rect.center = (x, y)
 
@@ -616,7 +628,6 @@ class Game:
             if any(spawn_rect.colliderect(rect) for rect in occupied_rects):
                 continue
 
-            enemy_type = SolarSaucer if randint(1, 3) == 1 else Enemy
             enemy_type(self, x, y)
             self.enemies_spawned += 1
             occupied_rects.append(spawn_rect)

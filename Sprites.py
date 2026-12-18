@@ -321,6 +321,9 @@ class SmokeEffect(Sprite):
 #Enemy Class
 #Copied all the code from the Player class but changed some stuff
 class Enemy(Sprite):
+    #Added a flag to to turn off or on wall collisons for enemies
+    collides_with_walls = True
+
     #Asked ChatGPT to help fix the game lagging issue when multiple enemies spawned. It sugested caching the idle frames so they aren't loaded multiple times for each enemy. I used the prompt: "In pygame, how can I fix the game lagging issue when multiple enemies are spawned?" to get this code.
     #Created a variable to cache the idle frames so that they are not loaded multiple times for each enemy
     idle_frames_cache = {}
@@ -340,6 +343,7 @@ class Enemy(Sprite):
         self.current_frame = 0
         self.last_update = 0
         self.health = ENEMY_HEALTH
+        self.entered_screen = False
         # Flash effect stuff
         self.hit_flash_duration = 0.05
         self.hit_flash_timer = 0
@@ -417,10 +421,14 @@ class Enemy(Sprite):
         self.hit_rect.center = self.pos
         self.rect.center = self.pos
 
-        #Checks when enemy is in boundary otherwise it will not collide with walls and will be able to enter the screen from off-screen
-        # Let enemies pass the perimeter walls as they enter from off-screen.
-        if (self.rect.left >= 0 and self.rect.right <= WIDTH
-                and self.rect.top >= 0 and self.rect.bottom <= HEIGHT):
+        if (
+            self.rect.left >= 0 and self.rect.right <= WIDTH
+            and self.rect.top >= 0 and self.rect.bottom <= HEIGHT):
+            self.entered_screen = True
+        
+        #Lets enemies pass the boundary wall while entering
+        #Checks wall collisions only when inside the arena
+        if self.collides_with_walls and self.entered_screen:
             self.hit_rect.centerx = self.pos.x
             collide_with_walls(self, self.game.all_walls, 'x')
             self.hit_rect.centery = self.pos.y
@@ -451,6 +459,63 @@ class Enemy(Sprite):
                              powerup_variants[randint(0, len(powerup_variants) - 1)],)
                     
                 self.kill()
+
+class Parahound(Enemy):
+    collides_with_walls = False
+    idle_frames_cache = {}
+
+    def __init__(self, game, x, y):
+        super().__init__(game, x, y)
+        self.speed = PARAHOUND_SPEED
+        self.health = PARAHOUND_HEALTH
+        self.shot_timer = 0.0
+        # self.hit_rect = PARHOUND_HIT_RECT
+
+    def load_images(self):
+        self.enemy_width = TILESIZE * 6
+        self.enemy_size = (self.enemy_width, round(self.enemy_width * 260 / 378))
+        spritesheet_path = path.join(self.game.img_dir, "Parahound-Spritesheet.png")
+
+        if spritesheet_path not in self.idle_frames_cache:
+            spritesheet = SpriteSheet(spritesheet_path)
+            frames = [
+                spritesheet.get_image(col * 378, row * 260, 378, 260)
+                for row in range(6)
+                for col in range(4)
+            ]
+            self.idle_frames_cache[spritesheet_path] = [
+                pg.transform.scale(frame, self.enemy_size) for frame in frames]
+
+        self.idle_frames = self.idle_frames_cache[spritesheet_path]
+        self.image = self.idle_frames[0]
+        self.rect = self.image.get_rect(center=self.pos)
+
+    def move(self):
+        self.pos.y += self.speed * self.game.dt
+
+    def update(self):
+        super().update()
+        if not self.alive():
+            return
+
+        if self.rect.top < HEIGHT and self.rect.bottom > 0:
+            self.shot_timer += self.game.dt
+            if self.shot_timer >= PARAHOUND_SHOT_COOLDOWN:
+                self.shoot()
+                self.shot_timer = 0.0
+
+        if self.rect.top >= HEIGHT:
+            self.kill()
+
+    def shoot(self):
+        mouth = vec(self.rect.left + self.rect.width * 0.2,
+                    self.rect.centery + self.rect.height * 0.08)
+        direction = vec(self.game.player.rect.center) - mouth
+        if direction.length_squared() == 0:
+            direction = vec(-1, 0)
+        velocity = direction.normalize() * PARAHOUND_PROJECTILE_SPEED
+        ParahoundStar(self.game, mouth.x, mouth.y, velocity,
+                      PARAHOUND_PROJECTILE_DAMAGE)
 
 class SolarSaucer(Enemy):
     idle_frames_cache = {}
@@ -849,6 +914,40 @@ class SolarSaucerLaser(Sprite):
     def update(self):
         self.pos += self.velocity * self.game.dt
         self.rect.center = (round(self.pos.x), round(self.pos.y))
+        if (self.rect.right < 0 or self.rect.left > WIDTH
+                or self.rect.bottom < 0 or self.rect.top > HEIGHT):
+            self.kill()
+
+class ParahoundStar(Sprite):
+    def __init__(self, game, x, y, velocity, damage):
+        self.groups = game.all_boss_projectiles, game.all_boss_bullets
+        Sprite.__init__(self, self.groups)
+        self.game = game
+        self.pos = vec(x, y)
+        self.velocity = velocity
+        self.damage = damage
+        self.angle = 0.0
+        self.rotation_speed = 540
+
+        #Copied the code from the ShootStarEffect class
+        self.original_image = pg.Surface((28, 28), pg.SRCALPHA)
+        points = []
+        #Changed so it the star has 4 points instead of 5
+        for i in range(8):
+            angle = -pi / 2 + i * pi / 4
+            radius = 13 if i % 2 == 0 else 4
+            points.append((round(14 + cos(angle) * radius),
+                           round(14 + sin(angle) * radius)))
+        pg.draw.polygon(self.original_image, Yellow, points)
+        pg.draw.circle(self.original_image, White, (14, 14), 3)
+        self.image = self.original_image
+        self.rect = self.image.get_rect(center=(round(x), round(y)))
+
+    def update(self):
+        self.pos += self.velocity * self.game.dt
+        self.angle = (self.angle + self.rotation_speed * self.game.dt) % 360
+        self.image = pg.transform.rotate(self.original_image, self.angle)
+        self.rect = self.image.get_rect(center=(round(self.pos.x), round(self.pos.y)))
         if (self.rect.right < 0 or self.rect.left > WIDTH
                 or self.rect.bottom < 0 or self.rect.top > HEIGHT):
             self.kill()
