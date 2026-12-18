@@ -162,7 +162,9 @@ class Game:
             "J_line_01": pg.mixer.Sound(path.join(self.voiceline_dir, "Jefin", "J-Voiceline-01.wav")),
             "J_line_02": pg.mixer.Sound(path.join(self.voiceline_dir, "Jefin", "J-Voiceline-02.wav")),
             "J_line_03": pg.mixer.Sound(path.join(self.voiceline_dir, "Jefin", "J-Voiceline-03.wav")),
-            "J_line_04": pg.mixer.Sound(path.join(self.voiceline_dir, "Jefin", "J-Voiceline-04.wav"))
+            "J_line_04": pg.mixer.Sound(path.join(self.voiceline_dir, "Jefin", "J-Voiceline-04.wav")),
+            "BARRELROLL!": pg.mixer.Sound(path.join(self.voiceline_dir, "Jefin", "DO-A-BARREL-ROLL.wav")),
+            "Sorry!": pg.mixer.Sound(path.join(self.voiceline_dir, "Jefin", "J-Voiceline-05.wav"))
         }
         
         self.voice_channel.set_volume(1)
@@ -576,6 +578,8 @@ class Game:
                         ("Well, we're here to take back what's ours!", 2, "blockdozer!-3"),
                         ("This will be your LAST cameo!", 2, "blockdozer!-4"),
                     ],
+                    7: [("Do a barrel roll!", 0, "BARRELROLL!"),
+                        ("Sorry, I'm not sure what came over me.", 0, "Sorry!")],
                 }
 
                 for text, profile, voiceline in wave_dialogues.get(self.wave_number, []):

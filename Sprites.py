@@ -39,6 +39,24 @@ def collide_with_walls(sprite, group, dir):
             sprite.vel.y = 0
             sprite.hit_rect.centery = sprite.pos.y
 
+def collect_projectile_hits(target, projectiles, collided):
+    # Keep projectiles alive during the check so lasers can pierce
+    hits = pg.sprite.spritecollide(target, projectiles, False, collided)
+
+    #Ignore laser bolts that have already damaged the target
+    hits = [
+        projectile for projectile in hits
+        if not projectile.laser or target not in projectile.hit_targets
+    ]
+    for projectile in hits:
+        if projectile.laser:
+            #Records this target so the bolt doesn't re-hit the target
+            projectile.hit_targets.add(target)
+        else:
+            #Non-laser projectiles still kill on impact
+            projectile.kill()
+    return hits
+
 #Player Class
 class Player(Sprite):
     def __init__(self, game, x, y):
@@ -123,8 +141,12 @@ class Player(Sprite):
     def shoot(self):
         x = self.hit_rect.centerx + 75
         y = self.hit_rect.centery + 20
+        velocity = vec(16, 0) if self.laser_mode else vec(10, 0)
 
-        Projectile(self.game, x, y, TILESIZE/2, TILESIZE/6, vec(10, 0), self.proj_color, self.proj_damage, self.homing_shots)
+        Projectile(
+            self.game, x, y, TILESIZE/2, TILESIZE/6, velocity,
+            self.proj_color, self.proj_damage, self.homing_shots,
+            laser=self.laser_mode)
         ShootStarEffect(self.game, x, y, self.effect_color)
         if self.laser_mode:
             now = pg.time.get_ticks()
@@ -209,7 +231,7 @@ class Player(Sprite):
                 self.proj_color = Red
                 self.laser_mode = True
                 self.proj_damage = 1
-                self.shoot_cooldown = 10
+                self.shoot_cooldown = 50
                 self.homing_shots = False
                 self.particle_color = Red
                 self.effect_color = Red
@@ -437,7 +459,7 @@ class Enemy(Sprite):
         self.rect.center = self.hit_rect.center
 
         #Copied the code from the player class to make the enemy die when hit by a projectile
-        hits = pg.sprite.spritecollide(self, self.game.all_projectiles, True, collide_hit_rect)
+        hits = collect_projectile_hits(self, self.game.all_projectiles, collide_hit_rect)
         if hits:
             print(f"Enemy hit by projectile. Health: {self.health}")
             self.hit_flash_timer = self.hit_flash_duration
@@ -727,7 +749,7 @@ class Boss(Enemy):
                 self.missile_salvo()
                 self.missile_timer = BOSS_MISSILE_ATTACK_COOLDOWN
 
-        hits = pg.sprite.spritecollide(self, self.game.all_projectiles, True, pg.sprite.collide_mask)
+        hits = collect_projectile_hits(self, self.game.all_projectiles, pg.sprite.collide_mask)
         if hits:
             self.hit_flash_timer = self.hit_flash_duration
             self.health -= sum(projectile.damage for projectile in hits)
@@ -844,28 +866,46 @@ class Wall(Sprite):
 
 #Projectile Class
 class Projectile(Sprite):
-    def __init__(self, game, x, y, W, H, velocity, color, damage, homing=False):
+    def __init__(self, game, x, y, W, H, velocity, color, damage, homing=False, laser=False):
         self.groups = game.all_projectiles
         Sprite.__init__(self, self.groups)
         self.game = game
-        self.image = pg.Surface((W, H), pg.SRCALPHA)
-        self.rect = self.image.get_rect()
-        self.radius = TILESIZE/8
-
-        # Draw the colored outer part, then the bright center.
-        pg.draw.ellipse(self.image, color, self.image.get_rect())
-        # .inflate() makes it smaller so the center is smaller than the outer part. 
-        self.core_glow = self.image.get_rect().inflate(-int(W * 0.35),-int(H * 0.5))
-        pg.draw.ellipse(self.image, (255, 255, 255), self.core_glow)
-
-        self.rect.center = (x, y)
         self.damage = damage
         self.homing = homing
-        self.pos = vec(self.rect.center)
+        self.laser = laser
         self.initial_velocity = vec(velocity)
         self.velocity = self.initial_velocity.copy()
         self.speed = self.velocity.length()
         self.fired = False
+
+        #Checks if it's laser mode and replaces the reguar projectile with the laser bolt projectile
+        if self.laser:
+            bolt_width = 36
+            bolt_height = 16
+            self.image = pg.Surface((bolt_width, bolt_height), pg.SRCALPHA)
+            
+            # Stakced a bunch of translucent pink and red rounded rects with a white core in the center of course
+            pg.draw.rect(self.image, (255, 0, 32, 55), (0, 1, bolt_width, 14), border_radius=7)
+            pg.draw.rect(self.image, (255, 24, 40, 120), (0, 3, bolt_width, 10), border_radius=5)
+            pg.draw.rect(self.image, (255, 45, 55, 210), (1, 5, bolt_width - 2, 6), border_radius=3)
+            pg.draw.rect(self.image, (255, 205, 215, 245), (3, 6, bolt_width - 8, 4), border_radius=2)
+            pg.draw.line(self.image, White, (5, 8), (bolt_width - 6, 8), 2)
+
+            self.rect = self.image.get_rect(midleft=(round(x), round(y)))
+            self.hit_targets = set() #Removes enemies already hit by the laser
+        else:
+            self.image = pg.Surface((W, H), pg.SRCALPHA)
+            self.rect = self.image.get_rect()
+            self.radius = TILESIZE/8
+
+            # Draw the colored outer part, then the bright center.
+            pg.draw.ellipse(self.image, color, self.image.get_rect())
+            # .inflate() makes it smaller than the outer part.
+            self.core_glow = self.image.get_rect().inflate(-int(W * 0.35),-int(H * 0.5))
+            pg.draw.ellipse(self.image, (255, 255, 255), self.core_glow)
+            self.rect.center = (x, y)
+
+        self.pos = vec(self.rect.center)
 
     def update(self):
         """
