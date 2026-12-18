@@ -22,13 +22,15 @@ Freedom: You can move freely around the battlefield and collect power-ups to get
 """
 To Do List (cuz i'm bored and forget stuff):
 1. (Completed) Create a boss enemy that is bigger and stronger than the regular enemies. It should have more health and deal more damage. It should also have a unique attack pattern that the player has to learn in order to defeat it.
-2. (Complete)Create a results screen that shows the player's score, enemies defeated, remaining health, and overall performance. It should also have a button to restart the game or go back to the main menu.
+2. (Complete) Create a results screen that shows the player's score, enemies defeated, remaining health, and overall performance. It should also have a button to restart the game or go back to the main menu.
 3. (Complete) Add more enemy variety with different attack patterns and behaviors.
 4. (Complete) Add character voicelines & dialogues
 
 To do list done!
 
 """
+
+#Note: Sources are sited in `SOURCES.md`
 
 #importing pygame as pg to give it the nickname "pg"
 import pygame as pg
@@ -117,7 +119,7 @@ class Game:
             for index in range(3)
         ]
 
-        self.dialogue_font = pg.font.Font(pg.font.match_font('Lemon Milk Bold'), 30)
+        self.dialogue_font = pg.font.Font(pg.font.match_font('Determination Regular'), 20)
 
         #Sound/sfx Handling
         self.snd_dir = path.join(self.game_dir, 'sounds_coolski')
@@ -131,7 +133,7 @@ class Game:
         self.laser_shoot_snd = pg.mixer.Sound(path.join(self.snd_dir, "Fire-Laser.wav"))
         self.collectpowerup_snd = pg.mixer.Sound(path.join(self.snd_dir, "FW-Powerup55.wav"))
 
-        #Projectile Volume Stff
+        #Projectile Volume Stuff
         self.laser_shoot_snd.set_volume(self.music_volume*.15)
         self.projshot02_snd.set_volume(self.music_volume*.6)
 
@@ -327,6 +329,7 @@ class Game:
         self.all_smoke_effects.update()
         self.all_projectiles.update()
         self.all_boss_projectiles.update()
+
         if self.next_level is not None:
             next_level = self.next_level
             self.next_level = None
@@ -440,7 +443,8 @@ class Game:
         self.running = False
 
     def victory_screen(self):
-        pg.mixer.music.stop()
+        #Stops any sfx during the victory screen
+        # pg.mixer.music.stop()
         for channel_id in range(pg.mixer.get_num_channels()):
             pg.mixer.Channel(channel_id).stop()
 
@@ -448,12 +452,16 @@ class Game:
         health_ratio = min(1.0, self.player.health / max_health) if max_health > 0 else 0
         defeat_ratio = min(1.0, self.enemies_defeated / max(1, self.enemies_spawned))
         performance = round((health_ratio * 0.5 + defeat_ratio * 0.5) * 100)
-        grade = next(
+
+        #Gives you a letter grade based on performance thresholds (To get an S you need a full 100%)
+        grade = "S" if performance == 100 else next(
             (letter for threshold, letter in ((90, "A"), (80, "B"), (70, "C"), (60, "D")) 
              if performance >= threshold),
             "F",)
-        
+
+        #Dictionary for each letters color (S is the RainbowColor instance)
         grade_color = {
+            "S": Rainbow,
             "A": Green,
             "B": Blue,
             "C": Yellow,
@@ -461,28 +469,45 @@ class Game:
             "F": Red,
         }[grade]
 
-        while self.running:
-            self.screen.fill(Black)
-            panel_rect = pg.Rect(WIDTH // 2 - 340, 70, 680, HEIGHT - 140)
-            pg.draw.rect(self.screen, (20, 20, 35), panel_rect)
-            pg.draw.rect(self.screen, White, panel_rect, 4)
+        #Results text (text, font size, color, y pos)
+        results = (
+            ("VICTORY!", 64, Yellow, 105),
+            ("Boss defeated!", 30, White, 195),
+            (f"Enemies defeated: {self.enemies_defeated}", 30, White, 270),
+            (f"Remaining health: {self.player.health} / {max_health}", 30, White, 330),
+            (f"Performance: {performance}%", 26, White, 405),
+            (f"Grade: {grade}", 64, grade_color, 455),
+            ("Esc to End the Game", 24, White, 570),
+        )
 
-            self.draw_text("VICTORY!", 64, Yellow, WIDTH // 2, 105)
-            self.draw_text("Boss defeated!", 30, White, WIDTH // 2, 195)
-            self.draw_text(
-                f"Enemies defeated: {self.enemies_defeated}",
-                30, White, WIDTH // 2, 270,
-            )
-            self.draw_text(
-                f"Remaining health: {self.player.health} / {max_health}",
-                30, White, WIDTH // 2, 330,
-            )
-            self.draw_text(f"Performance: {performance}%", 26, White, WIDTH // 2, 405)
-            self.draw_text(f"Grade: {grade}", 64, grade_color, WIDTH // 2, 455)
-            self.draw_text("Esc to End the Game", 24, White, WIDTH // 2, 570)
+        # Timing/Scrolling background stuff
+        reveal_interval = 1.5
+        elapsed = 0.0
+        background_x = self.background_x
+        cloud_x = self.cloud_x
+
+        while self.running:
+            dt = self.clock.tick(FPS) / 1000
+            elapsed += dt
+
+            #Copied the code form the update function
+            background_x = (background_x + self.background_speed * dt) % self.background.get_width()
+            cloud_x = (cloud_x + self.cloud_speed * dt) % self.clouds.get_width()
+
+            #Copied the code from draw function so scrolling background still works at the end of the game
+            background_offset = round(background_x)
+            self.screen.blit(self.background, (-background_offset, 0))
+            self.screen.blit(self.background, (self.background.get_width() - background_offset, 0))
+            cloud_offset = round(cloud_x)
+            self.screen.blit(self.clouds, (-cloud_offset, 0))
+            self.screen.blit(self.clouds, (self.clouds.get_width() - cloud_offset, 0))
+
+            visible_results = min(len(results), int(elapsed / reveal_interval) + 1)
+
+            for text, size, color, y in results[:visible_results]:
+                self.draw_text(text, size, color, WIDTH // 2, y)
             pg.display.flip()
 
-            self.clock.tick(FPS)
             for event in pg.event.get():
                 if event.type == pg.QUIT:
                     self.running = False
@@ -507,7 +532,7 @@ class Game:
             return
 
         #Boss Wave
-        if self.wave_number >= 2 and not self.boss_spawned and not self.all_enemys:
+        if self.wave_number >= BOSS_WAVE-1 and not self.boss_spawned and not self.all_enemys:
             if self.next_wave_timer is None:
                 self.next_wave_timer = 3.0
 
@@ -565,19 +590,20 @@ class Game:
 
         enemy_width = 128
         enemy_height = 88
+        max_spawn_y = HEIGHT // 2 + enemy_height 
         #estimates how many enemies can fit in a column based on the height of the screen and the height of the enemy. This is used to determine how many columns of enemies can be spawned.
         slots_per_column = max(1, HEIGHT // enemy_height)
         #Copies the boxes of the enemies already on the screen so that new enemies don't spawn on top of them.
         occupied_rects = [enemy.rect.copy() for enemy in self.all_enemys]
 
-        #Checks how many columns (vertical) of enemies can be spawned. At least 2 columns
-        column_count = max(2, (enemy_count + slots_per_column - 1) // slots_per_column)
+        #Checks how many columns (vertical) of enemies can be spawned. At least 3 columns
+        column_count = max(3, (enemy_count + slots_per_column - 1) // slots_per_column)
         #Candidates is basically a big bucket of possible coordinates where the enemies can spawn
         candidates = []
         for _ in range(enemy_count * 50):
             column = randint(0, column_count - 1)
             x = WIDTH + enemy_width // 2 + column * enemy_width
-            y = randint(enemy_height // 2, HEIGHT - enemy_height // 2)
+            y = randint(enemy_height // 2, max_spawn_y)
             candidates.append((x, y))
 
         spawned = 0
@@ -605,8 +631,13 @@ class Game:
 
     # makes text on the screen anywhere using x and y
     def draw_text(self, text, size, color, x, y, alpha=None, centered=True):
+
+        #Checks if color parameter is an instance
+        if isinstance(color, RainbowColor):
+            color = color()
+            
         #changes font of the text
-        font_name = pg.font.match_font('Lemon Milk Bold')
+        font_name = pg.font.match_font('Gontserrat ExtraBold')
         # instantiate the Font class
         font = pg.font.Font(font_name, size)
         text_surface = font.render(text, True, color)
@@ -640,7 +671,7 @@ class Game:
 
     def draw_controls(self):
         for line, y in (("Move: WASD", 10), ("Shoot: Shift", 54)):
-            self.draw_text(line, 60, White, 20, y, alpha=128, centered=False)
+            self.draw_text(line, 40, White, 20, y, alpha=128, centered=False)
 
     def draw_boss_health_bar(self):
         if not self.all_bosses:
@@ -667,7 +698,7 @@ class Game:
         #Makes the background scroll by drawing it twice and offsetting it by the width of the background. This way, when the first background is off the screen, the second one is already there to take its place.
         self.screen.blit(self.background, (-background_offset, 0))
         self.screen.blit(self.background,(self.background.get_width() - background_offset, 0))
-        #Draw scrolling cloudse
+        #Draw scrolling clouds
         #Copied from the background scrolling code and changed to work with clouds.
         cloud_offset = round(self.cloud_x)
         self.screen.blit(self.clouds, (-cloud_offset, 0))

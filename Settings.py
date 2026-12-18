@@ -20,8 +20,19 @@ Orange = (255, 165, 0)
 Yellow = (255, 255, 0)
 Green = (50, 255, 50)
 Blue = (50, 50, 255)
+Purple = (169, 0, 248)
 Black = (0, 0, 0)
 White = (255,255,255)
+
+class RainbowColor:
+    #Able to call the class like a function
+    def __call__(self):
+        color = pg.Color(0)
+        #Simple rainbow color loop
+        color.hsva = (pg.time.get_ticks() / 10 % 360, 100, 100, 100)
+        return color
+
+Rainbow = RainbowColor()
 
 #Player Settings:
 
@@ -50,7 +61,7 @@ SOLAR_SAUCER_PROJECTILE_DAMAGE = 1
 
 #Boss Settings:
 
-BOSS_WAVE = 3
+BOSS_WAVE = 5
 BOSS_MAX_HEALTH = 500
 BOSS_WIDTH = 520 * 1.5
 

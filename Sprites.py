@@ -215,13 +215,13 @@ class Player(Sprite):
                 self.effect_color = Red
             #Strength powerup makes the projectile green and increases the damage to 2 and increases the shot cooldown
             elif powerup.variant == 'Strength_Powerup':
-                self.proj_color = Green
+                self.proj_color = Purple
                 self.proj_damage = 2
                 self.laser_mode = False
                 self.shoot_cooldown = 150
                 self.homing_shots = False
-                self.particle_color = Green
-                self.effect_color = Green
+                self.particle_color = Purple
+                self.effect_color = Purple
             #Homing Projectile makes the projectile orange and tracks towards the enemy.
             elif powerup.variant == 'Homing_Powerup':
                 self.proj_color = Orange
@@ -441,6 +441,15 @@ class Enemy(Sprite):
                 self.game.enemydeath03_snd.play()
                 self.explosion = ExplosionEffect(self.game, self.rect.centerx, self.rect.centery)
                 self.game.enemies_defeated += 1
+
+                #Has a chance to spawn a random powerup once an enmey dies
+                if randint(1, 4) == 1:
+                    powerup_variants = ('Homing_Powerup',
+                                        'Strength_Powerup',
+                                        'Laser_Powerup',)
+                    PowerUps(self.game, self.pos.x / TILESIZE, self.pos.y / TILESIZE,
+                             powerup_variants[randint(0, len(powerup_variants) - 1)],)
+                    
                 self.kill()
 
 class SolarSaucer(Enemy):
@@ -1023,27 +1032,51 @@ class PowerUps(Sprite):
         Sprite.__init__(self, self.groups)
         self.game = game
         self.variant = variant
-        self.image = pg.Surface((TILESIZE, TILESIZE))
+        self.spritesheet = SpriteSheet(path.join(self.game.img_dir, "FW-Powerup-Icons.png"))
 
-        #Changes the color of the powerup based on the variant
         if variant == 'Laser_Powerup':
-            color = Red
+            row = 0
         elif variant == 'Strength_Powerup':
-            color = Green
+            row = 1
         else:
-            color = Pumpkin_Orange
+            row = 2
 
-        pg.draw.circle(self.image, color, (TILESIZE/2, TILESIZE/2), TILESIZE/2)
-        self.image.set_colorkey(Black)
-        
-        #self.image.fill(Yellow) #changes color of coin :)
+        powerup_frames = []
+        for col in range(10):
+            frame = self.spritesheet.get_image(col * 44 + 3, row * 45 + 3, 38, 38)
+            frame.set_colorkey((0, 148, 255))
+            powerup_frames.append(pg.transform.scale(frame, (TILESIZE * 1.1, TILESIZE* 1.1))
+            )
+
+        self.frames = powerup_frames
+        self.current_frame = 0
+        self.last_update = pg.time.get_ticks()
+        self.image = self.frames[self.current_frame]
         
         #setup the rect/pos
         self.rect = self.image.get_rect()
         self.vel = vec(0,0)
         self.pos = vec(x,y) * TILESIZE
         self.rect.center = self.pos
+
+        self.speed = 120
         print(f"{variant} powerup instance created")
+
+    def update(self):
+        #Copied the animate function
+        now = pg.time.get_ticks()
+        if now - self.last_update > 42:
+            self.last_update = now
+            self.current_frame = (self.current_frame + 1) % len(self.frames)
+            self.image = self.frames[self.current_frame]
+            center = self.rect.center
+            self.rect = self.image.get_rect()
+            self.rect.center = center
+
+        self.pos.x -= self.speed * self.game.dt
+        self.rect.center = (round(self.pos.x), round(self.pos.y))
+        if self.rect.right <= 0:
+            self.kill()
 
 
 #FloorTile Class
